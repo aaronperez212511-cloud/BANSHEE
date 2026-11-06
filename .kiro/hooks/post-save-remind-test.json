@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Recordatorio de test físico",
+      "trigger": "PostFileSave",
+      "matcher": "core/(acoustic|seismic)/.+\\.kt$",
+      "action": {
+        "type": "agent",
+        "prompt": "Se modificó un archivo del núcleo DSP de BANSHEE. Recuerda agregar a la lista de pendientes:\n- Test en banco: dos teléfonos físicos, superficie de madera\n- Test en concreto sin malla\n- Test en concreto con malla de acero\nVerifica que los parámetros de frecuencia (FREQ_START_HZ, FREQ_END_HZ) sigan dentro del rango LRA 100–250 Hz y que CORRELATION_THRESHOLD sea >= 0.6."
+      }
+    }
+  ]
+}

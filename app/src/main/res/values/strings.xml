@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BANSHEE</string>
+    <string name="beacon_channel_name">Beacon de Emergencia</string>
+    <string name="beacon_channel_desc">Baliza sísmica activa durante emergencias</string>
+    <string name="notification_alert_title">🚨 Alerta Sísmica BANSHEE</string>
+    <string name="notification_beacon_active">Baliza activa — transmitiendo posición</string>
+    <string name="mode_beacon">Modo Baliza</string>
+    <string name="mode_rescuer">Modo Rescatista</string>
+    <string name="triage_start">Iniciando evaluación de emergencia</string>
+</resources>

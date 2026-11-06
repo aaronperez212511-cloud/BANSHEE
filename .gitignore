@@ -1,0 +1,43 @@
+# Android
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Archivos de configuración Firebase (contienen claves privadas)
+app/google-services.json
+
+# Keystore de firma (NUNCA en control de versiones)
+*.jks
+*.keystore
+release.properties
+
+# Archivos generados
+app/src/main/java/com/banshee/android/BuildConfig.java
+app/build/
+
+# Gradle wrapper (mantener gradlew pero no las descargas)
+.gradle/
+build/
+
+# IDE
+.idea/
+*.iml
+out/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NOTA IMPORTANTE para el hackathon:
+# El directorio .kiro/ NO está en .gitignore
+# según los requisitos de Kiroween 2026

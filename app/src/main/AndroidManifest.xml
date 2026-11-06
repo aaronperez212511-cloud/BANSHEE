@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ────────────────────────────────────────────
+         Permisos requeridos por BANSHEE
+    ──────────────────────────────────────────────── -->
+
+    <!-- Sensor de vibración (LRA transmitter) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Acelerómetro MEMS como geófono — no requiere permiso explícito en manifest
+         pero se declara el feature para que la Play Store filtre correctamente -->
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="true" />
+
+    <!-- Micrófono — para TTS feedback y detección de golpes (modo víctima) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- ForegroundService — necesario para sobrevivir al colapso de red -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- WakeLock parcial — mantiene CPU activa bajo escombros -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- FCM push de alta prioridad — despierta el servicio antes del colapso -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Ubicación aproximada — para registro del polígono de usuario en BANSHEE-OPS -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- Internet — sync con Firebase cuando hay red -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Batería — exención de optimización para garantizar disponibilidad post-desastre -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:name=".BansheeApplication"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Banshee"
+        android:usesCleartextTraffic="false">
+
+        <!-- ────────────────────────────────────────────
+             Actividad principal
+        ──────────────────────────────────────────────── -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- ────────────────────────────────────────────
+             BansheeBeaconService — ForegroundService modo baliza (víctima)
+             Permanece activo post-colapso de red
+        ──────────────────────────────────────────────── -->
+        <service
+            android:name=".service.BansheeBeaconService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Acoustic rescue beacon for disaster survivors" />
+        </service>
+
+        <!-- ────────────────────────────────────────────
+             BansheeRescuerService — servicio modo rescatista
+             Escucha vibración sísmica via acelerómetro MEMS
+        ──────────────────────────────────────────────── -->
+        <service
+            android:name=".service.BansheeRescuerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Seismic signal receiver for search and rescue operations" />
+        </service>
+
+        <!-- ────────────────────────────────────────────
+             FCM Receiver — recibe push de alta prioridad desde BANSHEE-OPS
+             Despierta el ForegroundService antes del colapso de infraestructura
+        ──────────────────────────────────────────────── -->
+        <service
+            android:name=".service.BansheeMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Boot receiver — reactiva el servicio si el teléfono se reinicia -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>
