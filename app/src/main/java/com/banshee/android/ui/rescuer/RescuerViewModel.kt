@@ -111,6 +111,21 @@ class RescuerViewModel @Inject constructor(
         _uiState.update { it.copy(isListening = false, currentSignalLevel = 0f) }
     }
 
+    /**
+     * Actualiza el estado del rescate de una víctima en el mapa compartido.
+     * Ciclo: LOCATED → RESCUING → RESCUED
+     */
+    fun advanceVictimStatus(victimId: String, currentStatus: String) {
+        val nextStatus = when (currentStatus) {
+            "LOCATED"  -> "RESCUING"
+            "RESCUING" -> "RESCUED"
+            else       -> return  // RESCUED es estado final
+        }
+        viewModelScope.launch {
+            victimSync.updateVictimStatus(victimId, nextStatus)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         seismicReceiver.stopListening()

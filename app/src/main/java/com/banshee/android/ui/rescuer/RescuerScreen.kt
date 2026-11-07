@@ -2,36 +2,32 @@ package com.banshee.android.ui.rescuer
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.banshee.android.core.seismic.TriagePacketResult
-import com.banshee.android.core.triage.TriagePriority
+import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
 import com.banshee.android.ui.theme.BansheeRed
 
 /**
- * Pantalla del modo rescatista.
+ * Pantalla del modo rescatista con mapa compartido de víctimas.
  *
- * El rescatista presiona físicamente el teléfono contra los escombros —
- * el acelerómetro MEMS actúa como geófono de contacto. La UI muestra
- * el nivel de señal sísmica en tiempo real y los paquetes de triaje
- * demodulados de las víctimas detectadas.
- *
- * INSTRUCCIÓN DE USO:
- * "Apoya el teléfono sobre la estructura de concreto o varilla expuesta
- *  y mantén presionado con firmeza."
+ * El rescatista presiona el teléfono contra los escombros (acelerómetro =
+ * geófono de contacto). Las víctimas detectadas se decodifican y suben a
+ * Firestore, visibles en tiempo real para todos los equipos de rescate,
+ * ordenadas por prioridad de triaje.
  */
 @Composable
 fun RescuerScreen(
@@ -43,9 +39,8 @@ fun RescuerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 20.dp)
+            .padding(top = 20.dp)
     ) {
         // Encabezado
         Row(
@@ -59,56 +54,21 @@ fun RescuerScreen(
             }) {
                 Text("← Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
-            Text(
-                text = "🔍 MODO RESCATISTA",
-                fontWeight = FontWeight.Bold,
-                color = BansheeAmber
-            )
+            Text("🔍 MODO RESCATISTA", fontWeight = FontWeight.Bold, color = BansheeAmber)
         }
 
-        // Visualizador de señal sísmica en tiempo real
+        Spacer(Modifier.height(12.dp))
+
+        // Visualizador de señal sísmica
         SeismicSignalVisualizer(
             signalLevel = uiState.currentSignalLevel,
             isListening = uiState.isListening,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(160.dp)
+                .height(100.dp)
         )
 
-        // Instrucción de uso
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = if (!uiState.isListening)
-                    "Presiona INICIAR ESCUCHA\nluego apoya el teléfono firmemente\nsobre la estructura de escombros"
-                else
-                    "📱 Mantén el teléfono presionado\ncontra el concreto o varilla\nexpuesta",
-                modifier = Modifier.padding(16.dp),
-                textAlign = TextAlign.Center,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-            )
-        }
-
-        // Lista de víctimas detectadas
-        if (uiState.detectedVictims.isNotEmpty()) {
-            Text(
-                text = "VÍCTIMAS DETECTADAS",
-                fontWeight = FontWeight.Bold,
-                color = BansheeRed,
-                fontSize = 13.sp,
-                letterSpacing = 2.sp
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                uiState.detectedVictims.takeLast(3).forEachIndexed { idx, packet ->
-                    VictimCard(index = idx + 1, packet = packet)
-                }
-            }
-        }
+        Spacer(Modifier.height(8.dp))
 
         // Botón de escucha
         Button(
@@ -118,7 +78,7 @@ fun RescuerScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp),
+                .height(56.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (uiState.isListening) MaterialTheme.colorScheme.surface
                                  else BansheeAmber
@@ -126,18 +86,182 @@ fun RescuerScreen(
         ) {
             Text(
                 text = if (uiState.isListening) "■  DETENER GEÓFONO" else "▶  INICIAR ESCUCHA",
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (uiState.isListening) BansheeAmber
                         else MaterialTheme.colorScheme.onPrimary
             )
         }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Encabezado del mapa compartido
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "MAPA DE VÍCTIMAS",
+                fontWeight = FontWeight.Bold,
+                color = BansheeRed,
+                fontSize = 13.sp,
+                letterSpacing = 2.sp
+            )
+            Text(
+                text = "${uiState.sharedVictims.size} detectadas",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Lista priorizada de víctimas del mapa compartido
+        if (uiState.sharedVictims.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (uiState.isListening)
+                        "Escuchando...\nApoya el teléfono contra los escombros"
+                    else
+                        "Sin víctimas detectadas todavía",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    fontSize = 14.sp
+                )
+            }
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(uiState.sharedVictims, key = { it.id }) { victim ->
+                    VictimMapCard(
+                        victim = victim,
+                        onAdvanceStatus = {
+                            viewModel.advanceVictimStatus(victim.id, victim.status)
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
 /**
- * Visualizador de osciloscopio sísmico — muestra la señal del acelerómetro
- * en tiempo real como una forma de onda.
+ * Tarjeta de víctima en el mapa compartido, con prioridad, estado de rescate
+ * y botón para avanzar el estado (LOCATED → RESCUING → RESCUED).
+ */
+@Composable
+private fun VictimMapCard(
+    victim: DetectedVictim,
+    onAdvanceStatus: () -> Unit
+) {
+    val priorityColor = when (victim.priority) {
+        "RED"    -> BansheeRed
+        "YELLOW" -> BansheeAmber
+        "GREEN"  -> BansheeGreen
+        "BLACK"  -> Color(0xFF8E8E93)
+        else     -> BansheeAmber
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = priorityColor.copy(alpha = 0.15f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .padding(end = 0.dp)
+                    ) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawCircle(color = priorityColor)
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = victim.priority,
+                        fontWeight = FontWeight.Bold,
+                        color = priorityColor,
+                        fontSize = 15.sp
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (victim.conscious) "Consciente" else "Sin respuesta",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+                Text(
+                    text = "SNR ${"%.1f".format(victim.signalSnrDb)} dB" +
+                        (victim.location?.let { " · ${"%.4f".format(it.latitude)}, ${"%.4f".format(it.longitude)}" } ?: ""),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
+            }
+
+            // Estado + botón de avance
+            StatusChip(status = victim.status, onClick = onAdvanceStatus)
+        }
+    }
+}
+
+/**
+ * Chip de estado del rescate con acción de avance.
+ */
+@Composable
+private fun StatusChip(status: String, onClick: () -> Unit) {
+    val (label, color) = when (status) {
+        "LOCATED"  -> "LOCALIZADA" to BansheeRed
+        "RESCUING" -> "EN RESCATE" to BansheeAmber
+        "RESCUED"  -> "RESCATADA" to BansheeGreen
+        else       -> status to BansheeAmber
+    }
+
+    if (status == "RESCUED") {
+        // Estado final — no clickeable
+        Surface(
+            color = color.copy(alpha = 0.2f),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Text(
+                "✓ $label",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                color = color,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    } else {
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(containerColor = color),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.height(36.dp)
+        ) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/**
+ * Visualizador de osciloscopio sísmico — señal del acelerómetro en tiempo real.
  */
 @Composable
 fun SeismicSignalVisualizer(
@@ -148,23 +272,19 @@ fun SeismicSignalVisualizer(
     val color = if (isListening) BansheeAmber else Color.Gray.copy(alpha = 0.3f)
 
     Canvas(modifier = modifier) {
-        val width  = size.width
+        val width = size.width
         val height = size.height
-        val midY   = height / 2f
+        val midY = height / 2f
 
-        // Línea base
         drawLine(
             color = color.copy(alpha = 0.3f),
             start = Offset(0f, midY),
-            end   = Offset(width, midY),
+            end = Offset(width, midY),
             strokeWidth = 1f
         )
 
         if (isListening && signalLevel > 0f) {
-            // Amplitud de la señal (escalada)
             val amplitude = (signalLevel * height * 0.4f).coerceAtMost(height * 0.45f)
-
-            // Representación simplificada de la forma de onda del chirp
             val segments = 60
             for (i in 0 until segments) {
                 val x1 = (i.toFloat() / segments) * width
@@ -175,54 +295,10 @@ fun SeismicSignalVisualizer(
                 drawLine(
                     color = color,
                     start = Offset(x1, y1),
-                    end   = Offset(x2, y2),
+                    end = Offset(x2, y2),
                     strokeWidth = 2f
                 )
             }
-        }
-    }
-}
-
-/**
- * Tarjeta de víctima detectada con nivel de prioridad y estado de triaje.
- */
-@Composable
-fun VictimCard(index: Int, packet: TriagePacketResult) {
-    val priorityColor = when {
-        packet.signalStrength > 10 -> BansheeRed
-        packet.signalStrength > 0  -> BansheeAmber
-        else                       -> BansheeGreen
-    }
-
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = priorityColor.copy(alpha = 0.15f)
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "VÍCTIMA #$index",
-                    fontWeight = FontWeight.Bold,
-                    color = priorityColor,
-                    fontSize = 13.sp
-                )
-                Text(
-                    text = "SNR: ${"%.1f".format(packet.signalStrength)} dB",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-            }
-            Text(
-                text = "${packet.rawBytes.size} bytes",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-            )
         }
     }
 }
