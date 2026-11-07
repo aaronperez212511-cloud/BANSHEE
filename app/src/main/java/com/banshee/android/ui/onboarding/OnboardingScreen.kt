@@ -32,6 +32,7 @@ import com.banshee.android.ui.theme.BansheeRed
 fun OnboardingScreen(
     onBeaconMode: () -> Unit,
     onRescuerMode: () -> Unit,
+    onSimulation: () -> Unit = {},
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -143,12 +144,21 @@ fun OnboardingScreen(
                 }
             }
 
-            Text(
-                text = "Kiroween 2026 · Resurrection Category",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(onClick = onSimulation) {
+                    Text(
+                        "🧪 Modo simulación DSP",
+                        fontSize = 13.sp,
+                        color = BansheeGreen.copy(alpha = 0.8f)
+                    )
+                }
+                Text(
+                    text = "Kiroween 2026 · Resurrection Category",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+            }
         }
     }
 }

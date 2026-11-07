@@ -7,6 +7,7 @@ import androidx.navigation.compose.rememberNavController
 import com.banshee.android.ui.onboarding.OnboardingScreen
 import com.banshee.android.ui.beacon.BeaconScreen
 import com.banshee.android.ui.rescuer.RescuerScreen
+import com.banshee.android.ui.simulation.SimulationScreen
 
 /**
  * Grafo de navegación principal de BANSHEE.
@@ -26,7 +27,8 @@ fun BansheeNavHost() {
         composable("onboarding") {
             OnboardingScreen(
                 onBeaconMode   = { navController.navigate("beacon") },
-                onRescuerMode  = { navController.navigate("rescuer") }
+                onRescuerMode  = { navController.navigate("rescuer") },
+                onSimulation   = { navController.navigate("simulation") }
             )
         }
         composable("beacon") {
@@ -36,6 +38,11 @@ fun BansheeNavHost() {
         }
         composable("rescuer") {
             RescuerScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("simulation") {
+            SimulationScreen(
                 onBack = { navController.popBackStack() }
             )
         }
