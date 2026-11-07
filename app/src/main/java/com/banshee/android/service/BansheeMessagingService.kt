@@ -1,10 +1,16 @@
 package com.banshee.android.service
 
 import android.content.Intent
+import com.banshee.android.data.firebase.DeviceRegistrationRepository
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import timber.log.Timber
+import javax.inject.Inject
 
 /**
  * Receptor FCM — punto de entrada del push de alta prioridad desde BANSHEE-OPS.
@@ -19,6 +25,10 @@ import timber.log.Timber
  */
 @AndroidEntryPoint
 class BansheeMessagingService : FirebaseMessagingService() {
+
+    @Inject lateinit var registrationRepo: DeviceRegistrationRepository
+
+    private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         Timber.i("FCM: mensaje recibido desde ${remoteMessage.from}")
@@ -50,7 +60,12 @@ class BansheeMessagingService : FirebaseMessagingService() {
     }
 
     override fun onNewToken(token: String) {
-        Timber.d("FCM: nuevo token de dispositivo — $token")
-        // TODO: registrar token en Firestore con el polígono geográfico del usuario
+        Timber.d("FCM: nuevo token de dispositivo generado")
+        // Actualizar el token en BANSHEE-OPS solo si el dispositivo ya está registrado
+        if (registrationRepo.isRegistered()) {
+            serviceScope.launch {
+                registrationRepo.updateFcmToken(token)
+            }
+        }
     }
 }

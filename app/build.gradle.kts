@@ -91,6 +91,11 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.functions)
+
+    // Ubicación del dispositivo
+    implementation(libs.play.services.location)
 
     // Coroutines
     implementation(libs.coroutines.core)

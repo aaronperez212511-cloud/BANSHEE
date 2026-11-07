@@ -48,6 +48,11 @@ firebase-messaging          = { group = "com.google.firebase", name = "firebase-
 firebase-firestore          = { group = "com.google.firebase", name = "firebase-firestore-ktx" }
 firebase-analytics          = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
 firebase-crashlytics        = { group = "com.google.firebase", name = "firebase-crashlytics-ktx" }
+firebase-auth               = { group = "com.google.firebase", name = "firebase-auth-ktx" }
+firebase-functions          = { group = "com.google.firebase", name = "firebase-functions-ktx" }
+
+# Google Play Services — ubicación
+play-services-location      = { group = "com.google.android.gms", name = "play-services-location", version = "21.3.0" }
 
 # Coroutines
 coroutines-core             = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core",    version.ref = "coroutines" }
