@@ -1,5 +1,9 @@
 package com.banshee.android.ui.rescuer
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,15 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.data.firebase.DetectedVictim
+import com.banshee.android.ui.components.BansheeCard
+import com.banshee.android.ui.components.BansheeIcons
+import com.banshee.android.ui.components.EmptyState
+import com.banshee.android.ui.components.MetricRow
+import com.banshee.android.ui.components.PriorityChip
+import com.banshee.android.ui.components.PrimaryButton
+import com.banshee.android.ui.components.RescueStatusChip
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
 import com.banshee.android.ui.theme.BansheeRed
+import com.banshee.android.ui.theme.BansheeSpacing
 
 /**
  * Pantalla del modo rescatista con mapa compartido de víctimas.
@@ -28,6 +39,9 @@ import com.banshee.android.ui.theme.BansheeRed
  * geófono de contacto). Las víctimas detectadas se decodifican y suben a
  * Firestore, visibles en tiempo real para todos los equipos de rescate,
  * ordenadas por prioridad de triaje.
+ *
+ * Tono técnico: retícula de datos en tipografía monoespaciada, chips de estado
+ * y métricas, pensado para lectura rápida por personal de rescate.
  */
 @Composable
 fun RescuerScreen(
@@ -36,28 +50,54 @@ fun RescuerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // Micro-animación de entrada sobria del encabezado técnico
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp)
-            .padding(top = 20.dp)
+            .padding(horizontal = BansheeSpacing.lg)
+            .padding(top = BansheeSpacing.lg)
     ) {
         // Encabezado
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(400)) +
+                slideInVertically(tween(400)) { -it / 4 }
         ) {
-            TextButton(onClick = {
-                viewModel.stopListening()
-                onBack()
-            }) {
-                Text("← Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {
+                    viewModel.stopListening()
+                    onBack()
+                }) {
+                    Icon(
+                        imageVector = BansheeIcons.Back,
+                        contentDescription = "Volver",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(BansheeSpacing.xs))
+                    Text("Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = BansheeIcons.Search,
+                        contentDescription = null,
+                        tint = BansheeAmber,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(BansheeSpacing.sm))
+                    Text("MODO RESCATISTA", fontWeight = FontWeight.Bold, color = BansheeAmber)
+                }
             }
-            Text("🔍 MODO RESCATISTA", fontWeight = FontWeight.Bold, color = BansheeAmber)
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(BansheeSpacing.md))
 
         // Visualizador de señal sísmica
         SeismicSignalVisualizer(
@@ -68,32 +108,26 @@ fun RescuerScreen(
                 .height(100.dp)
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(BansheeSpacing.sm))
 
         // Botón de escucha
-        Button(
+        PrimaryButton(
+            text = if (uiState.isListening) "DETENER GEÓFONO" else "INICIAR ESCUCHA",
             onClick = {
                 if (uiState.isListening) viewModel.stopListening()
                 else viewModel.startListening()
             },
+            icon = if (uiState.isListening) BansheeIcons.Stop else BansheeIcons.Play,
+            containerColor = if (uiState.isListening) MaterialTheme.colorScheme.surface
+                             else BansheeAmber,
+            contentColor = if (uiState.isListening) BansheeAmber
+                           else MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (uiState.isListening) MaterialTheme.colorScheme.surface
-                                 else BansheeAmber
-            )
-        ) {
-            Text(
-                text = if (uiState.isListening) "■  DETENER GEÓFONO" else "▶  INICIAR ESCUCHA",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (uiState.isListening) BansheeAmber
-                        else MaterialTheme.colorScheme.onPrimary
-            )
-        }
+                .height(56.dp)
+        )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(BansheeSpacing.md))
 
         // Encabezado del mapa compartido
         Row(
@@ -110,12 +144,12 @@ fun RescuerScreen(
             )
             Text(
                 text = "${uiState.sharedVictims.size} detectadas",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(BansheeSpacing.sm))
 
         // Lista priorizada de víctimas del mapa compartido
         if (uiState.sharedVictims.isEmpty()) {
@@ -125,19 +159,18 @@ fun RescuerScreen(
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (uiState.isListening)
-                        "Escuchando...\nApoya el teléfono contra los escombros"
+                EmptyState(
+                    icon = if (uiState.isListening) BansheeIcons.Search else BansheeIcons.NoSignal,
+                    title = if (uiState.isListening) "Escuchando..." else "Sin víctimas",
+                    description = if (uiState.isListening)
+                        "Apoya el teléfono contra los escombros"
                     else
-                        "Sin víctimas detectadas todavía",
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                    fontSize = 14.sp
+                        "Sin víctimas detectadas todavía"
                 )
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(BansheeSpacing.sm),
                 modifier = Modifier.weight(1f)
             ) {
                 items(uiState.sharedVictims, key = { it.id }) { victim ->
@@ -170,89 +203,65 @@ private fun VictimMapCard(
         else     -> BansheeAmber
     }
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = priorityColor.copy(alpha = 0.15f)
-        ),
-        modifier = Modifier.fillMaxWidth()
+    BansheeCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = priorityColor.copy(alpha = 0.15f)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .padding(end = 0.dp)
-                    ) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawCircle(color = priorityColor)
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = victim.priority,
-                        fontWeight = FontWeight.Bold,
-                        color = priorityColor,
-                        fontSize = 15.sp
+                PriorityChip(priority = victim.priority)
+                Spacer(Modifier.height(BansheeSpacing.xs))
+                MetricRow(
+                    label = "Estado",
+                    value = if (victim.conscious) "Consciente" else "Sin respuesta"
+                )
+                MetricRow(
+                    label = "SNR",
+                    value = "${"%.1f".format(victim.signalSnrDb)} dB"
+                )
+                victim.location?.let {
+                    MetricRow(
+                        label = "Posición",
+                        value = "${"%.4f".format(it.latitude)}, ${"%.4f".format(it.longitude)}"
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (victim.conscious) "Consciente" else "Sin respuesta",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-                Text(
-                    text = "SNR ${"%.1f".format(victim.signalSnrDb)} dB" +
-                        (victim.location?.let { " · ${"%.4f".format(it.latitude)}, ${"%.4f".format(it.longitude)}" } ?: ""),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
             }
 
+            Spacer(Modifier.width(BansheeSpacing.sm))
+
             // Estado + botón de avance
-            StatusChip(status = victim.status, onClick = onAdvanceStatus)
+            RescueStatusControl(status = victim.status, onClick = onAdvanceStatus)
         }
     }
 }
 
 /**
- * Chip de estado del rescate con acción de avance.
+ * Control de estado del rescate: chip final no clickeable en RESCUED, o botón
+ * de avance en el resto de fases.
  */
 @Composable
-private fun StatusChip(status: String, onClick: () -> Unit) {
-    val (label, color) = when (status) {
-        "LOCATED"  -> "LOCALIZADA" to BansheeRed
-        "RESCUING" -> "EN RESCATE" to BansheeAmber
-        "RESCUED"  -> "RESCATADA" to BansheeGreen
-        else       -> status to BansheeAmber
-    }
-
+private fun RescueStatusControl(status: String, onClick: () -> Unit) {
     if (status == "RESCUED") {
         // Estado final — no clickeable
-        Surface(
-            color = color.copy(alpha = 0.2f),
-            shape = MaterialTheme.shapes.small
-        ) {
-            Text(
-                "✓ $label",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                color = color,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        RescueStatusChip(status = status)
     } else {
+        val (label, color) = when (status) {
+            "LOCATED"  -> "LOCALIZADA" to BansheeRed
+            "RESCUING" -> "EN RESCATE" to BansheeAmber
+            else       -> status to BansheeAmber
+        }
         Button(
             onClick = onClick,
             colors = ButtonDefaults.buttonColors(containerColor = color),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(
+                horizontal = BansheeSpacing.md,
+                vertical = BansheeSpacing.xs
+            ),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier.height(36.dp)
         ) {
             Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold)

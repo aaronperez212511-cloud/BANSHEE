@@ -132,7 +132,7 @@ class BansheeBeaconService : Service() {
 
     private fun buildNotification(text: String): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("🚨 BANSHEE — Alerta Sísmica")
+            .setContentTitle("BANSHEE — Alerta Sísmica")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_beacon_active)
             .setPriority(NotificationCompat.PRIORITY_MAX)

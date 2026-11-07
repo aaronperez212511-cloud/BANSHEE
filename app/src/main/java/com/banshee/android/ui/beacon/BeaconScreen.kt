@@ -1,7 +1,10 @@
 package com.banshee.android.ui.beacon
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -16,10 +19,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.banshee.android.service.BansheeBeaconService
+import com.banshee.android.ui.components.BansheeCard
+import com.banshee.android.ui.components.BansheeIcons
+import com.banshee.android.ui.components.PrimaryButton
 import com.banshee.android.ui.theme.BansheeRed
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
-import com.banshee.android.core.triage.TriagePriority
+import com.banshee.android.ui.theme.BansheeSpacing
 
 /**
  * Pantalla del modo baliza (víctima bajo escombros).
@@ -27,6 +33,10 @@ import com.banshee.android.core.triage.TriagePriority
  * Muestra el estado del ForegroundService de transmisión LRA y el
  * resultado del triaje. Diseño de máximo contraste para condiciones
  * de visibilidad extremadamente reducida.
+ *
+ * Tono emocional: acompaña a una persona atrapada, con iconografía clara y
+ * una animación de pulso que transmite "te estamos buscando" sin recargar la
+ * pantalla.
  */
 @Composable
 fun BeaconScreen(onBack: () -> Unit) {
@@ -35,7 +45,6 @@ fun BeaconScreen(onBack: () -> Unit) {
     // Estado de la UI
     var beaconActive by remember { mutableStateOf(false) }
     var triagePhase by remember { mutableStateOf(BeaconPhase.READY) }
-    var priorityColor by remember { mutableStateOf(BansheeAmber) }
 
     // Animación del pulso de transmisión
     val pulseAnim = rememberInfiniteTransition(label = "pulse")
@@ -61,7 +70,7 @@ fun BeaconScreen(onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(BansheeSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -72,13 +81,29 @@ fun BeaconScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text("← Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                Icon(
+                    imageVector = BansheeIcons.Back,
+                    contentDescription = "Volver",
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(BansheeSpacing.xs))
+                Text("Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
-            Text(
-                text = "🚨 MODO BALIZA",
-                fontWeight = FontWeight.Bold,
-                color = BansheeRed
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = BansheeIcons.Campaign,
+                    contentDescription = null,
+                    tint = BansheeRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(BansheeSpacing.sm))
+                Text(
+                    text = "MODO BALIZA",
+                    fontWeight = FontWeight.Bold,
+                    color = BansheeRed
+                )
+            }
         }
 
         // Animación de pulso sísmico
@@ -105,8 +130,13 @@ fun BeaconScreen(onBack: () -> Unit) {
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = if (beaconActive) "📡" else "📵", fontSize = 64.sp)
-                Spacer(modifier = Modifier.height(8.dp))
+                Icon(
+                    imageVector = if (beaconActive) BansheeIcons.Transmit else BansheeIcons.NoSignal,
+                    contentDescription = null,
+                    tint = if (beaconActive) BansheeRed else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier = Modifier.size(64.dp)
+                )
+                Spacer(modifier = Modifier.height(BansheeSpacing.sm))
                 Text(
                     text = when (triagePhase) {
                         BeaconPhase.READY      -> "Listo para activar"
@@ -122,17 +152,13 @@ fun BeaconScreen(onBack: () -> Unit) {
         }
 
         // Info técnica
-        if (beaconActive) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+        AnimatedVisibility(
+            visible = beaconActive,
+            enter = fadeIn(tween(400)),
+            exit = fadeOut(tween(200))
+        ) {
+            BansheeCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(BansheeSpacing.xs)) {
                     Text("Modulación: CSS Chirp 100→250 Hz", fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                     Text("Preámbulo: Barker-13", fontSize = 12.sp,
@@ -146,7 +172,8 @@ fun BeaconScreen(onBack: () -> Unit) {
         }
 
         // Botón principal de activación
-        Button(
+        PrimaryButton(
+            text = if (beaconActive) "DETENER BALIZA" else "ACTIVAR BALIZA",
             onClick = {
                 if (!beaconActive) {
                     // Iniciar ForegroundService via startForegroundService()
@@ -165,20 +192,13 @@ fun BeaconScreen(onBack: () -> Unit) {
                     triagePhase = BeaconPhase.READY
                 }
             },
+            icon = if (beaconActive) BansheeIcons.Stop else BansheeIcons.Play,
+            containerColor = if (beaconActive) MaterialTheme.colorScheme.surface else BansheeRed,
+            contentColor = if (beaconActive) BansheeRed else MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (beaconActive) MaterialTheme.colorScheme.surface else BansheeRed
-            )
-        ) {
-            Text(
-                text = if (beaconActive) "■  DETENER BALIZA" else "▶  ACTIVAR BALIZA",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (beaconActive) BansheeRed else MaterialTheme.colorScheme.onPrimary
-            )
-        }
+                .height(72.dp)
+        )
     }
 }
 
