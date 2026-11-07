@@ -5,9 +5,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.banshee.android.ui.onboarding.OnboardingScreen
 import com.banshee.android.ui.beacon.BeaconScreen
 import com.banshee.android.ui.rescuer.RescuerScreen
@@ -78,9 +80,19 @@ fun BansheeNavHost() {
                 onSimulation   = { navController.navigate("simulation") }
             )
         }
-        composable("beacon") {
+        composable(
+            route = "beacon?demo={demo}",
+            arguments = listOf(
+                navArgument("demo") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { backStackEntry ->
+            val demo = backStackEntry.arguments?.getBoolean("demo") ?: false
             BeaconScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                demo = demo
             )
         }
         composable("rescuer") {

@@ -7,8 +7,14 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.speech.tts.TextToSpeech
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
@@ -48,6 +54,11 @@ class TriageEngine @Inject constructor(
     private val _triageState = MutableStateFlow<TriageState>(TriageState.Idle)
     val triageState: StateFlow<TriageState> = _triageState
 
+    // Pregunta que se está formulando en este instante (null entre preguntas o al completar).
+    // Permite que la UI refleje el avance real del árbol de triaje.
+    private val _currentQuestion = MutableStateFlow<TriageQuestion?>(null)
+    val currentQuestion: StateFlow<TriageQuestion?> = _currentQuestion
+
     // TTS Engine
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -64,6 +75,9 @@ class TriageEngine @Inject constructor(
 
     // Resultado de triaje acumulado
     private val triageAnswers = mutableMapOf<TriageQuestion, Boolean>()
+
+    // Scope para el avance guionizado del modo demo (delays realistas sin bloquear).
+    private val scriptedScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /**
      * Inicializa el motor TTS. Debe llamarse antes de iniciar el triaje.
@@ -113,6 +127,7 @@ class TriageEngine @Inject constructor(
     }
 
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
+        _currentQuestion.value = question
         speak(question.prompt) {
             awaitTapResponse(timeoutMs = TAP_TIMEOUT_MS) { answered ->
                 triageAnswers[question] = answered
@@ -122,11 +137,75 @@ class TriageEngine @Inject constructor(
                     askQuestion(nextQuestion, onComplete)
                 } else {
                     // Árbol completado — empaquetar resultado
+                    _currentQuestion.value = null
                     val result = buildTriageResult()
                     _triageState.value = TriageState.Completed(result)
                     announceResult(result)
                     onComplete(result)
                 }
+            }
+        }
+    }
+
+    /**
+     * Variante guionizada del triaje para el modo demo.
+     *
+     * Recorre EXACTAMENTE el mismo árbol de decisiones ([getNextQuestion]) y
+     * reutiliza [buildTriageResult]/[announceResult], pero en lugar de esperar
+     * golpes físicos en el acelerómetro consume respuestas predefinidas del
+     * [script] con tiempos realistas (locución de la pregunta + pausa antes de
+     * aplicar cada respuesta). No registra el acelerómetro: es una demostración
+     * controlada, no una evaluación real. El árbol, las frecuencias y el
+     * detector de golpes permanecen intactos.
+     *
+     * @param script respuestas en orden de visita del árbol (true = SÍ, false = NO)
+     * @param onComplete callback con el [TriageResult] final
+     */
+    fun startScriptedTriage(script: List<Boolean>, onComplete: (TriageResult) -> Unit) {
+        _triageState.value = TriageState.Active
+        triageAnswers.clear()
+
+        scriptedScope.launch {
+            speak(
+                "BANSHEE activado. Modo demostración. " +
+                "Reproduciendo evaluación guionizada."
+            ) {}
+            delay(SCRIPTED_INTRO_DELAY_MS)
+            runScriptedQuestion(TriageQuestion.CONSCIOUS, script, 0, onComplete)
+        }
+    }
+
+    /**
+     * Aplica una respuesta del guion a la pregunta actual y avanza por el mismo
+     * árbol que el flujo real. Habla la pregunta, espera un tiempo realista y
+     * luego registra la respuesta guionizada.
+     */
+    private fun runScriptedQuestion(
+        question: TriageQuestion,
+        script: List<Boolean>,
+        index: Int,
+        onComplete: (TriageResult) -> Unit
+    ) {
+        _currentQuestion.value = question
+        speak(question.prompt) {}
+
+        scriptedScope.launch {
+            // Pausa realista entre la locución de la pregunta y la respuesta.
+            delay(SCRIPTED_ANSWER_DELAY_MS)
+
+            val answered = script.getOrElse(index) { false }
+            triageAnswers[question] = answered
+            Timber.i("TriageEngine: respuesta guionizada=${if (answered) "SÍ" else "NO"} (pregunta ${question.name})")
+
+            val nextQuestion = getNextQuestion(question, answered)
+            if (nextQuestion != null) {
+                runScriptedQuestion(nextQuestion, script, index + 1, onComplete)
+            } else {
+                _currentQuestion.value = null
+                val result = buildTriageResult()
+                _triageState.value = TriageState.Completed(result)
+                announceResult(result)
+                onComplete(result)
             }
         }
     }
@@ -256,6 +335,8 @@ class TriageEngine @Inject constructor(
     }
 
     fun shutdown() {
+        scriptedScope.coroutineContext.cancelChildren()
+        _currentQuestion.value = null
         tts?.stop()
         tts?.shutdown()
         sensorManager.unregisterListener(this)
@@ -266,6 +347,11 @@ class TriageEngine @Inject constructor(
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
         const val TAP_TIMEOUT_MS       = 10_000L // 10s timeout por pregunta
+
+        // Modo demo guionizado: pausas realistas para que la demostración
+        // sea legible sin depender de golpes físicos.
+        const val SCRIPTED_INTRO_DELAY_MS  = 1_500L // Tras la locución de apertura
+        const val SCRIPTED_ANSWER_DELAY_MS = 3_000L // Entre pregunta y respuesta
     }
 }
 

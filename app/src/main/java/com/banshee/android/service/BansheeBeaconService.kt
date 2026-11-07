@@ -14,6 +14,9 @@ import com.banshee.android.core.triage.TriageEngine
 import com.banshee.android.core.triage.TriageResult
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -60,6 +63,13 @@ class BansheeBeaconService : Service() {
                 initializeBeacon()
                 START_STICKY  // El OS reinicia el servicio si lo mata
             }
+            ACTION_START_DEMO -> {
+                // Arranque idéntico a la baliza real: ForegroundService + WakeLock.
+                startForeground(NOTIFICATION_ID, buildNotification("Modo demostración activo"))
+                acquireWakeLock()
+                initializeDemo()
+                START_STICKY
+            }
             ACTION_START_TRANSMISSION -> {
                 triageResult?.let { startPeriodicTransmission(it) }
                 START_STICKY
@@ -96,12 +106,34 @@ class BansheeBeaconService : Service() {
     }
 
     /**
+     * Inicializa el triaje en modo demostración guionizada.
+     *
+     * Reutiliza el mismo motor de triaje y el mismo árbol de decisiones, pero
+     * alimenta las respuestas desde [DEMO_SCRIPT] en vez de esperar golpes
+     * físicos. Al completar (prioridad ROJA), dispara la transmisión LRA REAL
+     * via [startPeriodicTransmission] — no hay simulación del actuador.
+     */
+    private fun initializeDemo() {
+        Timber.i("BansheeBeaconService: inicializando demostración guionizada")
+
+        triageEngine.initializeTts {
+            triageEngine.startScriptedTriage(DEMO_SCRIPT) { result ->
+                triageResult = result
+                Timber.i("BansheeBeaconService: demo completada — prioridad ${result.priority.label}")
+                startPeriodicTransmission(result)
+                updateNotification("Demo activa — ${result.priority.label}")
+            }
+        }
+    }
+
+    /**
      * Transmisión periódica del paquete de triaje via LRA.
      * Intervalo: cada 30 segundos (conserva batería).
      */
     private fun startPeriodicTransmission(result: TriageResult) {
         if (isTransmitting) return
         isTransmitting = true
+        _transmittingState.value = true
 
         val packet = result.toBytes()
         Timber.i("BansheeBeaconService: iniciando transmisión periódica (${packet.size} bytes)")
@@ -161,6 +193,7 @@ class BansheeBeaconService : Service() {
 
     private fun shutdown() {
         isTransmitting = false
+        _transmittingState.value = false
         lraTransmitter.stopTransmission()
         triageEngine.shutdown()
         wakeLock?.release()
@@ -178,6 +211,7 @@ class BansheeBeaconService : Service() {
     companion object {
         const val ACTION_START_BEACON       = "com.banshee.android.START_BEACON"
         const val ACTION_START_TRANSMISSION = "com.banshee.android.START_TRANSMISSION"
+        const val ACTION_START_DEMO         = "com.banshee.android.START_DEMO"
         const val ACTION_STOP_BEACON        = "com.banshee.android.STOP_BEACON"
 
         const val CHANNEL_ID              = "banshee_emergency_channel"
@@ -185,5 +219,15 @@ class BansheeBeaconService : Service() {
 
         // WakeLock de 72 horas — ventana de supervivencia típica en escombros
         const val WAKELOCK_TIMEOUT_MS = 72L * 60 * 60 * 1000
+
+        // Guion del modo demo: recorre el árbol EXISTENTE con respuestas fijas.
+        // consciente SÍ, respira SÍ, dolor de pecho SÍ, puede moverse NO,
+        // otros cerca SÍ => prioridad ROJA (trauma torácico posible).
+        val DEMO_SCRIPT = listOf(true, true, true, false, true)
+
+        // Estado observable de la transmisión LRA, expuesto a la UI. true mientras
+        // la baliza emite paquetes periódicos; false al detenerse el servicio.
+        private val _transmittingState = MutableStateFlow(false)
+        val transmittingState: StateFlow<Boolean> = _transmittingState.asStateFlow()
     }
 }

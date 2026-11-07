@@ -1,11 +1,11 @@
 package com.banshee.android.ui.beacon
 
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,38 +13,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.banshee.android.service.BansheeBeaconService
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
 import com.banshee.android.ui.components.PrimaryButton
-import com.banshee.android.ui.theme.BansheeRed
-import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
+import com.banshee.android.ui.theme.BansheeRed
 import com.banshee.android.ui.theme.BansheeSpacing
 
 /**
  * Pantalla del modo baliza (víctima bajo escombros).
  *
- * Muestra el estado del ForegroundService de transmisión LRA y el
- * resultado del triaje. Diseño de máximo contraste para condiciones
- * de visibilidad extremadamente reducida.
+ * Observa [BeaconViewModel], que refleja el estado REAL del motor de triaje y
+ * del ForegroundService de transmisión LRA. Las fases (READY / TRIAGE /
+ * TRANSMITTING) avanzan solas conforme el sistema progresa; la pantalla no
+ * mantiene estado falso local.
  *
  * Tono emocional: acompaña a una persona atrapada, con iconografía clara y
  * una animación de pulso que transmite "te estamos buscando" sin recargar la
  * pantalla.
+ *
+ * @param demo si es true, el botón principal lanza el triaje guionizado que
+ *   recorre el árbol existente y dispara la transmisión LRA real.
  */
 @Composable
-fun BeaconScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-
-    // Estado de la UI
-    var beaconActive by remember { mutableStateOf(false) }
-    var triagePhase by remember { mutableStateOf(BeaconPhase.READY) }
+fun BeaconScreen(
+    onBack: () -> Unit,
+    demo: Boolean = false,
+    viewModel: BeaconViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val active = uiState.active
 
     // Animación del pulso de transmisión
     val pulseAnim = rememberInfiniteTransition(label = "pulse")
@@ -90,7 +95,15 @@ fun BeaconScreen(onBack: () -> Unit) {
                 Spacer(Modifier.width(BansheeSpacing.xs))
                 Text("Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Long-press en el título: dispara el modo demo guionizado.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.pointerInput(active) {
+                    detectTapGestures(
+                        onLongPress = { if (!active) viewModel.startDemo() }
+                    )
+                }
+            ) {
                 Icon(
                     imageVector = BansheeIcons.Campaign,
                     contentDescription = null,
@@ -111,7 +124,7 @@ fun BeaconScreen(onBack: () -> Unit) {
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(280.dp)
         ) {
-            if (beaconActive) {
+            if (active) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2, size.height / 2)
                     drawCircle(
@@ -131,29 +144,30 @@ fun BeaconScreen(onBack: () -> Unit) {
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    imageVector = if (beaconActive) BansheeIcons.Transmit else BansheeIcons.NoSignal,
+                    imageVector = if (active) BansheeIcons.Transmit else BansheeIcons.NoSignal,
                     contentDescription = null,
-                    tint = if (beaconActive) BansheeRed else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    tint = if (active) BansheeRed else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                     modifier = Modifier.size(64.dp)
                 )
                 Spacer(modifier = Modifier.height(BansheeSpacing.sm))
                 Text(
-                    text = when (triagePhase) {
-                        BeaconPhase.READY      -> "Listo para activar"
-                        BeaconPhase.TRIAGE     -> "Evaluando estado..."
+                    text = when (uiState.phase) {
+                        BeaconPhase.READY        -> "Listo para activar"
+                        BeaconPhase.TRIAGE       ->
+                            uiState.currentQuestionPrompt ?: "Evaluando estado..."
                         BeaconPhase.TRANSMITTING -> "Transmitiendo\nvía LRA"
                     },
                     textAlign = TextAlign.Center,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (beaconActive) BansheeRed else MaterialTheme.colorScheme.onSurface
+                    color = if (active) BansheeRed else MaterialTheme.colorScheme.onSurface
                 )
             }
         }
 
         // Info técnica
         AnimatedVisibility(
-            visible = beaconActive,
+            visible = active,
             enter = fadeIn(tween(400)),
             exit = fadeOut(tween(200))
         ) {
@@ -173,28 +187,17 @@ fun BeaconScreen(onBack: () -> Unit) {
 
         // Botón principal de activación
         PrimaryButton(
-            text = if (beaconActive) "DETENER BALIZA" else "ACTIVAR BALIZA",
+            text = if (active) "DETENER BALIZA" else "ACTIVAR BALIZA",
             onClick = {
-                if (!beaconActive) {
-                    // Iniciar ForegroundService via startForegroundService()
-                    val intent = Intent(context, BansheeBeaconService::class.java).apply {
-                        action = BansheeBeaconService.ACTION_START_BEACON
-                    }
-                    context.startForegroundService(intent)
-                    beaconActive = true
-                    triagePhase = BeaconPhase.TRIAGE
+                if (!active) {
+                    if (demo) viewModel.startDemo() else viewModel.startBeacon()
                 } else {
-                    val intent = Intent(context, BansheeBeaconService::class.java).apply {
-                        action = BansheeBeaconService.ACTION_STOP_BEACON
-                    }
-                    context.startService(intent)
-                    beaconActive = false
-                    triagePhase = BeaconPhase.READY
+                    viewModel.stop()
                 }
             },
-            icon = if (beaconActive) BansheeIcons.Stop else BansheeIcons.Play,
-            containerColor = if (beaconActive) MaterialTheme.colorScheme.surface else BansheeRed,
-            contentColor = if (beaconActive) BansheeRed else MaterialTheme.colorScheme.onPrimary,
+            icon = if (active) BansheeIcons.Stop else BansheeIcons.Play,
+            containerColor = if (active) MaterialTheme.colorScheme.surface else BansheeRed,
+            contentColor = if (active) BansheeRed else MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(72.dp)
@@ -202,4 +205,5 @@ fun BeaconScreen(onBack: () -> Unit) {
     }
 }
 
+/** Fases reales de la baliza, derivadas del estado del motor y del servicio. */
 enum class BeaconPhase { READY, TRIAGE, TRANSMITTING }
