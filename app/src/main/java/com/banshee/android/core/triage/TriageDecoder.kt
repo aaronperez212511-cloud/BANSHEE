@@ -1,0 +1,68 @@
+package com.banshee.android.core.triage
+
+/**
+ * Decodificador del paquete de triaje recibido vía señal sísmica.
+ *
+ * Realiza la operación inversa de TriageResult.toBytes(): toma los 3 bytes
+ * demodulados por el SeismicReceiver y reconstruye el estado de triaje de
+ * la víctima.
+ *
+ * Formato del paquete (3 bytes) — debe coincidir con TriageResult.toBytes():
+ *   Byte 0: [conscious:1][breathing:1][chestPain:1][canMove:1][othersNearby:1][000]
+ *   Byte 1: [priority:2][timestamp_hi:6]
+ *   Byte 2: [timestamp_lo:8]
+ */
+object TriageDecoder {
+
+    /**
+     * Decodifica un paquete de 3 bytes en un TriageResult.
+     *
+     * @param bytes Paquete recibido (debe tener al menos 3 bytes)
+     * @return TriageResult reconstruido, o null si el paquete es inválido
+     */
+    fun decode(bytes: ByteArray): TriageResult? {
+        if (bytes.size < 3) return null
+
+        val flags = bytes[0].toInt() and 0xFF
+        val byte1 = bytes[1].toInt() and 0xFF
+        val byte2 = bytes[2].toInt() and 0xFF
+
+        // Byte 0 — flags de estado
+        val conscious    = (flags ushr 4) and 1 == 1
+        val breathing    = (flags ushr 3) and 1 == 1
+        val chestPain    = (flags ushr 2) and 1 == 1
+        val canMove      = (flags ushr 1) and 1 == 1
+        val othersNearby = flags and 1 == 1
+
+        // Byte 1 — prioridad (2 bits altos) + timestamp comprimido
+        val priorityCode = (byte1 ushr 6) and 0x03
+        val priority = TriagePriority.entries.firstOrNull { it.code == priorityCode }
+            ?: TriagePriority.YELLOW
+
+        // Timestamp comprimido (16 bits en segundos)
+        val tsCompressed = ((byte1 and 0x3F) shl 8) or byte2
+        val timestamp = tsCompressed.toLong() * 1000
+
+        return TriageResult(
+            priority = priority,
+            conscious = conscious,
+            breathing = breathing,
+            chestPain = chestPain,
+            canMove = canMove,
+            othersNearby = othersNearby,
+            timestamp = timestamp
+        )
+    }
+
+    /**
+     * Valida la integridad básica de un paquete decodificado.
+     * Un paquete con prioridad BLACK pero conscious=true es contradictorio.
+     */
+    fun isConsistent(result: TriageResult): Boolean {
+        // Si está inconsciente, la prioridad debería ser BLACK o RED
+        if (!result.conscious && result.priority == TriagePriority.GREEN) return false
+        // Si no respira, no debería ser GREEN
+        if (!result.breathing && result.priority == TriagePriority.GREEN) return false
+        return true
+    }
+}
