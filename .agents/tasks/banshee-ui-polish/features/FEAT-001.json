@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Fundacion del sistema de diseno + dependencias + splash + transiciones de navegacion. Anade material-icons-extended y core-splashscreen al catalogo, define Typography (mono para datos tecnicos, sans para lectura), Shapes, tokens de Spacing/elevacion y los cablea en BansheeTheme; crea una pantalla splash animada de marca BANSHEE y la instala en MainActivity; anade transiciones Compose en BansheeNavHost con 'splash' como startDestination. Es la base de la que dependen FEAT-002 y FEAT-003.",
+  "status": "completed",
+  "steps": [
+    "En gradle/libs.versions.toml, bajo [libraries], anadir `compose-material-icons-extended = { group = \"androidx.compose.material\", name = \"material-icons-extended\" }` (SIN version: la fija el Compose BOM existente) y `androidx-core-splashscreen = { group = \"androidx.core\", name = \"core-splashscreen\", version = \"1.0.1\" }`.",
+    "En app/build.gradle.kts, dentro del bloque de dependencias Compose, anadir `implementation(libs.compose.material.icons.extended)` y `implementation(libs.androidx.core.splashscreen)`.",
+    "Crear app/src/main/java/com/banshee/android/ui/theme/Typography.kt con `val BansheeTypography: Typography` de Material3: usar androidx.compose.ui.text.font.FontFamily.Monospace para estilos de datos tecnicos/metricas (p.ej. labelLarge/bodyMedium tecnicos) y FontFamily.SansSerif para titulos/lectura. KDoc en espanol.",
+    "Crear app/src/main/java/com/banshee/android/ui/theme/Shapes.kt con `val BansheeShapes: Shapes` (esquinas refinadas, p.ej. small/medium/large coherentes con equipo profesional).",
+    "Crear app/src/main/java/com/banshee/android/ui/theme/Spacing.kt con un objeto de tokens dp (xs=4,sm=8,md=16,lg=24,xl=32) y tokens de elevacion dp para profundidad sin gradientes chillones.",
+    "Modificar app/src/main/java/com/banshee/android/ui/theme/BansheeTheme.kt: pasar `typography = BansheeTypography` y `shapes = BansheeShapes` a MaterialTheme(...). Mantener BansheeDarkColorScheme y los colores base intactos (BansheeRed FF3B30, BansheeAmber FF9500, BansheeGreen 30D158, fondo negro).",
+    "Crear app/src/main/java/com/banshee/android/ui/splash/SplashScreen.kt: Composable `SplashScreen(onFinished: () -> Unit)` con logotipo 'BANSHEE' en BansheeRed pulsante sobre negro (usar BansheeTypography/Spacing y una animacion sobria con LaunchedEffect + delay ~1200ms que invoque onFinished()).",
+    "Modificar app/src/main/java/com/banshee/android/MainActivity.kt: llamar `installSplashScreen()` (androidx.core.splashscreen.SplashScreen) antes de super.onCreate(). Mantener enableEdgeToEdge() y setContent { BansheeTheme { BansheeNavHost() } }.",
+    "Modificar app/src/main/java/com/banshee/android/BansheeNavHost.kt: anadir destino `composable(\"splash\")` que renderiza SplashScreen y navega a 'onboarding' (popUpTo splash inclusive); poner startDestination=\"splash\"; anadir enterTransition/exitTransition/popEnterTransition/popExitTransition sobrios (fundidos/deslizamientos) a los composables. Conservar rutas onboarding/beacon/rescuer/simulation y sus callbacks."
+  ],
+  "acceptance_criteria": [
+    "`.\\gradlew.bat assembleDebug --no-configuration-cache` termina en BUILD SUCCESSFUL con las nuevas dependencias resueltas.",
+    "BansheeTheme aplica typography y shapes (compila sin referencias no resueltas a BansheeTypography/BansheeShapes).",
+    "La app arranca en el destino 'splash' que auto-avanza a 'onboarding' (verificable por codigo: startDestination=\"splash\" y navegacion con popUpTo).",
+    "No se introduce ningun emoji nuevo ni la palabra 'infrasonico'/'infrasound'."
+  ],
+  "verification": [
+    "Desde c:\\Users\\ferna\\BANSHEE en PowerShell: `.\\gradlew.bat assembleDebug --no-configuration-cache` -> BUILD SUCCESSFUL.",
+    "Confirmar cero emojis nuevos: buscar los glifos de emoji sobre app/src/main/**/*.{kt,xml} (los preexistentes se eliminan en FEAT-002)."
+  ],
+  "blocked_reason": null,
+  "findings": "BUILD SUCCESSFUL con `.\\gradlew.bat assembleDebug --no-configuration-cache`. Alias de catalogo anadidos: `libs.compose.material.icons.extended` (material-icons-extended, SIN version, la fija el Compose BOM) y `libs.androidx.core.splashscreen` (androidx.core:core-splashscreen:1.0.1); ambos cableados en app/build.gradle.kts en el bloque Compose. Simbolos del design system (todos en paquete com.banshee.android.ui.theme): `BansheeTypography: Typography` (SansSerif en titleLarge/titleMedium/bodyLarge; Monospace en labelLarge/bodyMedium/labelSmall para datos tecnicos); `BansheeShapes: Shapes` (small=6dp, medium=10dp, large=16dp); `object BansheeSpacing { xs=4, sm=8, md=16, lg=24, xl=32 dp }` y `object BansheeElevation { none=0, low=2, medium=6, high=12 dp }`. BansheeTheme ahora pasa typography=BansheeTypography y shapes=BansheeShapes; colores base intactos. Splash: Composable `SplashScreen(onFinished: () -> Unit)` en com.banshee.android.ui.splash (SplashScreen.kt), logotipo 'BANSHEE' en BansheeRed con pulso de alpha y auto-avance via LaunchedEffect+delay(1200ms). MainActivity llama installSplashScreen() antes de super.onCreate(). BansheeNavHost: startDestination=\"splash\"; ruta `splash` navega a `onboarding` con popUpTo(\"splash\"){inclusive=true}; rutas conservadas: splash, onboarding, beacon, rescuer, simulation; transiciones sobrias (slide Start/End + fade, tween 300ms) aplicadas a nivel NavHost (enter/exit/popEnter/popExit). NOTA: emojis preexistentes siguen presentes (se eliminan en FEAT-002); no se introdujo ninguno nuevo ni la palabra prohibida. Warning preexistente no relacionado: TriageEngine.kt:88 Locale.language deprecado."
+}

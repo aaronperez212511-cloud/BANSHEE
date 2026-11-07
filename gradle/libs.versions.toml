@@ -33,6 +33,10 @@ compose-material3           = { group = "androidx.compose.material3", name = "ma
 compose-ui-tooling          = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-test-manifest    = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 compose-ui-test-junit4      = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+
+# AndroidX SplashScreen
+androidx-core-splashscreen  = { group = "androidx.core", name = "core-splashscreen", version = "1.0.1" }
 
 # Navigation
 navigation-compose          = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }

@@ -35,6 +35,8 @@ private val BansheeDarkColorScheme = darkColorScheme(
 fun BansheeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = BansheeDarkColorScheme,
+        typography = BansheeTypography,
+        shapes = BansheeShapes,
         content = content
     )
 }
