@@ -67,6 +67,16 @@ For the large, cross-cutting UI/UX polish pass, we ran a Kiro **workflow** rathe
 
 This is where custom agents earned their place: a `wf-coder` agent implemented each FEAT, and a `semantic_reviewer` agent independently checked the diff — including confirming zero emoji glyphs, zero occurrences of the physically incorrect term "infrasound", LRA-only transmission in the demo path, and Spanish-comment/English-identifier conventions. The two-agent split (builder + independent reviewer) caught integration seams a single pass would have missed.
 
+### Evidence in the repository
+
+We committed the workflow artifacts so the process is inspectable, not just described. Under `.agents/tasks/` you can see, for each workflow run:
+
+- **`plan.md`** — the planner agent's exploration findings and the decomposition of the work into FEATs.
+- **`task.json` / `context.json`** — the scoped brief and context each coder agent received.
+- **`verdict.json`** — the independent reviewer's final verdict (APPROVED) with the constraints it verified.
+
+Two runs are recorded: `banshee-ui-polish` (the design-system/iconography/beacon-state pass) and `i18n-privacy` (the bilingual internationalization, consent gating, and privacy documentation pass). These files are the ground truth behind the prose above — a judge can open them and confirm exactly how the multi-agent loop decomposed, built, and reviewed each change.
+
 ---
 
 ## MCP
