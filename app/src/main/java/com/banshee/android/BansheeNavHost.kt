@@ -5,11 +5,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigation.NavBackStackEntry
+import com.banshee.android.ui.consent.PrivacyConsentScreen
 import com.banshee.android.ui.onboarding.OnboardingScreen
 import com.banshee.android.ui.beacon.BeaconScreen
 import com.banshee.android.ui.rescuer.RescuerScreen
@@ -73,11 +77,44 @@ fun BansheeNavHost() {
                 }
             )
         }
-        composable("onboarding") {
+        composable("onboarding") { entry ->
+            // Observa la señal de aceptación devuelta por la pantalla de
+            // consentimiento vía savedStateHandle del propio destino onboarding.
+            val privacyAccepted by entry.savedStateHandle
+                .getStateFlow("privacy_accepted", false)
+                .collectAsStateWithLifecycle()
             OnboardingScreen(
                 onBeaconMode   = { navController.navigate("beacon") },
                 onRescuerMode  = { navController.navigate("rescuer") },
-                onSimulation   = { navController.navigate("simulation") }
+                onSimulation   = { navController.navigate("simulation") },
+                onOpenConsent  = { mode -> navController.navigate("consent?mode=$mode") },
+                privacyJustAccepted = privacyAccepted,
+                onPrivacyAcceptConsumed = {
+                    entry.savedStateHandle["privacy_accepted"] = false
+                }
+            )
+        }
+        composable(
+            route = "consent?mode={mode}",
+            arguments = listOf(
+                navArgument("mode") {
+                    type = NavType.StringType
+                    defaultValue = "read"
+                }
+            )
+        ) { backStackEntry: NavBackStackEntry ->
+            val mode = backStackEntry.arguments?.getString("mode") ?: "read"
+            PrivacyConsentScreen(
+                requireAction = mode == "action",
+                onAccept = {
+                    // Señala la aceptación al onboarding vía savedStateHandle del
+                    // destino previo y vuelve atrás para continuar el registro.
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("privacy_accepted", true)
+                    navController.popBackStack()
+                },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(

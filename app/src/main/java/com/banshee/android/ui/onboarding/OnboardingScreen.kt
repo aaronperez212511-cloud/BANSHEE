@@ -48,6 +48,11 @@ fun OnboardingScreen(
     onBeaconMode: () -> Unit,
     onRescuerMode: () -> Unit,
     onSimulation: () -> Unit = {},
+    onOpenConsent: (mode: String) -> Unit = {},
+    // Señal de aceptación devuelta por la pantalla de consentimiento.
+    privacyJustAccepted: Boolean = false,
+    // Consumidor de la señal anterior, para que no se vuelva a disparar.
+    onPrivacyAcceptConsumed: () -> Unit = {},
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -65,6 +70,28 @@ fun OnboardingScreen(
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (locationGranted) {
             viewModel.registerDevice()
+        }
+    }
+
+    // Lanza el flujo de permisos + registro. El registro pide ubicación, así
+    // que solo se invoca una vez aceptada la política de privacidad.
+    val launchRegistration = {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        )
+    }
+
+    // Al volver de la pantalla de consentimiento con aceptación: persistirla y
+    // continuar con el flujo de permisos + registro que quedó bloqueado.
+    LaunchedEffect(privacyJustAccepted) {
+        if (privacyJustAccepted) {
+            viewModel.markPrivacyAccepted()
+            onPrivacyAcceptConsumed()
+            launchRegistration()
         }
     }
 
@@ -123,14 +150,17 @@ fun OnboardingScreen(
                 RegistrationStatusCard(
                     state = state,
                     onRegister = {
-                        permissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            )
-                        )
-                    }
+                        // Bloquea el registro (que pide ubicación) hasta que el
+                        // usuario acepte la política. Si aún no la aceptó, abre
+                        // la pantalla de consentimiento en modo acción; al
+                        // volver con aceptación se reanuda el registro.
+                        if (state.hasAcceptedPrivacy) {
+                            launchRegistration()
+                        } else {
+                            onOpenConsent("action")
+                        }
+                    },
+                    onOpenPolicy = { onOpenConsent("read") }
                 )
             }
 
@@ -210,7 +240,8 @@ fun OnboardingScreen(
 @Composable
 private fun RegistrationStatusCard(
     state: OnboardingState,
-    onRegister: () -> Unit
+    onRegister: () -> Unit,
+    onOpenPolicy: () -> Unit
 ) {
     BansheeCard(
         modifier = Modifier.fillMaxWidth(),
@@ -275,6 +306,15 @@ private fun RegistrationStatusCard(
                         containerColor = BansheeAmber
                     )
                 }
+            }
+
+            // Enlace visible a la política de privacidad (modo solo lectura).
+            TextButton(onClick = onOpenPolicy) {
+                Text(
+                    stringResource(R.string.consent_onboarding_link),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
             }
         }
     }
