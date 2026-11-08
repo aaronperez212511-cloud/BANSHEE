@@ -14,11 +14,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.banshee.android.R
 import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
@@ -77,12 +79,12 @@ fun RescuerScreen(
                 }) {
                     Icon(
                         imageVector = BansheeIcons.Back,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.nav_back),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(BansheeSpacing.xs))
-                    Text("Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Text(stringResource(R.string.nav_back), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -92,7 +94,7 @@ fun RescuerScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(BansheeSpacing.sm))
-                    Text("MODO RESCATISTA", fontWeight = FontWeight.Bold, color = BansheeAmber)
+                    Text(stringResource(R.string.rescuer_mode_title), fontWeight = FontWeight.Bold, color = BansheeAmber)
                 }
             }
         }
@@ -112,7 +114,8 @@ fun RescuerScreen(
 
         // Botón de escucha
         PrimaryButton(
-            text = if (uiState.isListening) "DETENER GEÓFONO" else "INICIAR ESCUCHA",
+            text = if (uiState.isListening) stringResource(R.string.rescuer_button_stop)
+                   else stringResource(R.string.rescuer_button_start),
             onClick = {
                 if (uiState.isListening) viewModel.stopListening()
                 else viewModel.startListening()
@@ -136,14 +139,14 @@ fun RescuerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "MAPA DE VÍCTIMAS",
+                text = stringResource(R.string.rescuer_victim_map),
                 fontWeight = FontWeight.Bold,
                 color = BansheeRed,
                 fontSize = 13.sp,
                 letterSpacing = 2.sp
             )
             Text(
-                text = "${uiState.sharedVictims.size} detectadas",
+                text = stringResource(R.string.rescuer_detected_count, uiState.sharedVictims.size),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
@@ -161,11 +164,12 @@ fun RescuerScreen(
             ) {
                 EmptyState(
                     icon = if (uiState.isListening) BansheeIcons.Search else BansheeIcons.NoSignal,
-                    title = if (uiState.isListening) "Escuchando..." else "Sin víctimas",
+                    title = if (uiState.isListening) stringResource(R.string.rescuer_empty_listening_title)
+                            else stringResource(R.string.rescuer_empty_idle_title),
                     description = if (uiState.isListening)
-                        "Apoya el teléfono contra los escombros"
+                        stringResource(R.string.rescuer_empty_listening_body)
                     else
-                        "Sin víctimas detectadas todavía"
+                        stringResource(R.string.rescuer_empty_idle_body)
                 )
             }
         } else {
@@ -216,16 +220,17 @@ private fun VictimMapCard(
                 PriorityChip(priority = victim.priority)
                 Spacer(Modifier.height(BansheeSpacing.xs))
                 MetricRow(
-                    label = "Estado",
-                    value = if (victim.conscious) "Consciente" else "Sin respuesta"
+                    label = stringResource(R.string.rescuer_metric_status),
+                    value = if (victim.conscious) stringResource(R.string.rescuer_status_conscious)
+                            else stringResource(R.string.rescuer_status_unresponsive)
                 )
                 MetricRow(
-                    label = "SNR",
+                    label = stringResource(R.string.rescuer_metric_snr),
                     value = "${"%.1f".format(victim.signalSnrDb)} dB"
                 )
                 victim.location?.let {
                     MetricRow(
-                        label = "Posición",
+                        label = stringResource(R.string.rescuer_metric_position),
                         value = "${"%.4f".format(it.latitude)}, ${"%.4f".format(it.longitude)}"
                     )
                 }
@@ -250,8 +255,8 @@ private fun RescueStatusControl(status: String, onClick: () -> Unit) {
         RescueStatusChip(status = status)
     } else {
         val (label, color) = when (status) {
-            "LOCATED"  -> "LOCALIZADA" to BansheeRed
-            "RESCUING" -> "EN RESCATE" to BansheeAmber
+            "LOCATED"  -> stringResource(R.string.rescuer_action_located) to BansheeRed
+            "RESCUING" -> stringResource(R.string.rescuer_action_rescuing) to BansheeAmber
             else       -> status to BansheeAmber
         }
         Button(

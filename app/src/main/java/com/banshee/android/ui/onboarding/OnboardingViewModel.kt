@@ -1,9 +1,12 @@
 package com.banshee.android.ui.onboarding
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.banshee.android.R
 import com.banshee.android.data.firebase.DeviceRegistrationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +23,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val registrationRepo: DeviceRegistrationRepository
 ) : ViewModel() {
 
@@ -44,7 +48,8 @@ class OnboardingViewModel @Inject constructor(
                 } else {
                     it.copy(
                         isRegistering = false,
-                        error = result.exceptionOrNull()?.message ?: "Error al registrar"
+                        error = result.exceptionOrNull()?.message
+                            ?: context.getString(R.string.onboarding_register_error)
                     )
                 }
             }

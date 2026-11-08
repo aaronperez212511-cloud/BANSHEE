@@ -13,11 +13,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.banshee.android.R
 import com.banshee.android.core.seismic.PipelineReport
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
@@ -74,12 +76,12 @@ fun SimulationScreen(
                 TextButton(onClick = onBack) {
                     Icon(
                         imageVector = BansheeIcons.Back,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.nav_back),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(BansheeSpacing.xs))
-                    Text("Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Text(stringResource(R.string.nav_back), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -89,7 +91,7 @@ fun SimulationScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(BansheeSpacing.sm))
-                    Text("SIMULACIÓN DSP", fontWeight = FontWeight.Bold, color = BansheeGreen)
+                    Text(stringResource(R.string.simulation_mode_title), fontWeight = FontWeight.Bold, color = BansheeGreen)
                 }
             }
         }
@@ -98,7 +100,7 @@ fun SimulationScreen(
 
         // Controles de parámetros del canal
         BansheeCard(modifier = Modifier.fillMaxWidth()) {
-            Text("Profundidad de escombros: ${depthMeters.toInt()} m", fontSize = 13.sp)
+            Text(stringResource(R.string.simulation_depth_label, depthMeters.toInt()), fontSize = 13.sp)
             Slider(
                 value = depthMeters,
                 onValueChange = { depthMeters = it },
@@ -106,7 +108,7 @@ fun SimulationScreen(
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 
-            Text("Ruido de fondo: ${noiseSnrDb.toInt()} dB SNR", fontSize = 13.sp)
+            Text(stringResource(R.string.simulation_noise_label, noiseSnrDb.toInt()), fontSize = 13.sp)
             Slider(
                 value = noiseSnrDb,
                 onValueChange = { noiseSnrDb = it },
@@ -120,7 +122,7 @@ fun SimulationScreen(
                     onCheckedChange = { hasRebarMesh = it },
                     colors = CheckboxDefaults.colors(checkedColor = BansheeRed)
                 )
-                Text("Malla de acero (jaula de Faraday)", fontSize = 13.sp)
+                Text(stringResource(R.string.simulation_rebar_mesh), fontSize = 13.sp)
             }
         }
 
@@ -128,7 +130,7 @@ fun SimulationScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(BansheeSpacing.sm)) {
             PrimaryButton(
-                text = "Simular",
+                text = stringResource(R.string.simulation_button_run),
                 onClick = { viewModel.runSimulation(depthMeters.toDouble(), hasRebarMesh, noiseSnrDb.toDouble()) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Play,
@@ -136,7 +138,7 @@ fun SimulationScreen(
                 modifier = Modifier.weight(1f)
             )
             SecondaryButton(
-                text = "Barrido",
+                text = stringResource(R.string.simulation_button_sweep),
                 onClick = { viewModel.runDepthSweep(hasRebarMesh) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Chart,
@@ -161,7 +163,7 @@ fun SimulationScreen(
         // Curva de barrido de profundidad
         if (state.sweepReports.isNotEmpty()) {
             Spacer(Modifier.height(BansheeSpacing.md))
-            Text("CURVA DE RENDIMIENTO", fontWeight = FontWeight.Bold, color = BansheeGreen, fontSize = 13.sp)
+            Text(stringResource(R.string.simulation_performance_curve), fontWeight = FontWeight.Bold, color = BansheeGreen, fontSize = 13.sp)
             Spacer(Modifier.height(BansheeSpacing.sm))
             DepthSweepChart(state.sweepReports)
         }
@@ -185,7 +187,8 @@ private fun SimulationResultCard(report: PipelineReport) {
             )
             Spacer(Modifier.width(BansheeSpacing.sm))
             Text(
-                text = if (report.success) "SEÑAL RECUPERADA" else "SEÑAL PERDIDA",
+                text = if (report.success) stringResource(R.string.simulation_result_recovered)
+                       else stringResource(R.string.simulation_result_lost),
                 color = resultColor,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp
@@ -193,18 +196,19 @@ private fun SimulationResultCard(report: PipelineReport) {
         }
         Spacer(Modifier.height(BansheeSpacing.sm))
         MetricRow(
-            label = "Preámbulo Barker",
-            value = if (report.barkerDetected) "Detectado" else "No detectado",
+            label = stringResource(R.string.simulation_metric_barker),
+            value = if (report.barkerDetected) stringResource(R.string.simulation_barker_detected)
+                    else stringResource(R.string.simulation_barker_not_detected),
             valueIcon = if (report.barkerDetected) BansheeIcons.Check else BansheeIcons.Cross,
             valueIconTint = if (report.barkerDetected) BansheeGreen else BansheeRed
         )
-        MetricRow("Atenuación", "${"%.1f".format(report.attenuationDb)} dB")
-        MetricRow("SNR del canal", "${"%.1f".format(report.snrDb)} dB")
-        MetricRow("Tasa error de bits", "${"%.1f".format(report.bitErrorRate * 100)}%")
-        MetricRow("Profundidad", "${report.rubbleDepthMeters.toInt()} m" +
-            if (report.hasRebarMesh) " + malla" else "")
+        MetricRow(stringResource(R.string.simulation_metric_attenuation), "${"%.1f".format(report.attenuationDb)} dB")
+        MetricRow(stringResource(R.string.simulation_metric_channel_snr), "${"%.1f".format(report.snrDb)} dB")
+        MetricRow(stringResource(R.string.simulation_metric_ber), "${"%.1f".format(report.bitErrorRate * 100)}%")
+        MetricRow(stringResource(R.string.simulation_metric_depth), "${report.rubbleDepthMeters.toInt()} m" +
+            if (report.hasRebarMesh) stringResource(R.string.simulation_depth_mesh_suffix) else "")
         report.decodedTriage?.let {
-            MetricRow("Triaje decodificado", it.priority.label)
+            MetricRow(stringResource(R.string.simulation_metric_decoded_triage), stringResource(it.priority.labelRes))
         }
     }
 }
@@ -244,7 +248,7 @@ private fun DepthSweepChart(reports: List<PipelineReport>) {
         }
     }
     Text(
-        "Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = profundidad (1–15 m)",
+        stringResource(R.string.simulation_chart_legend),
         fontSize = 10.sp,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
         modifier = Modifier.padding(top = BansheeSpacing.xs)

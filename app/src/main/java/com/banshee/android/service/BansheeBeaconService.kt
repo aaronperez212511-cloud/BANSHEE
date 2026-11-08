@@ -58,14 +58,14 @@ class BansheeBeaconService : Service() {
 
         return when (action) {
             ACTION_START_BEACON -> {
-                startForeground(NOTIFICATION_ID, buildNotification("Alerta sísmica activa"))
+                startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_alert_active)))
                 acquireWakeLock()
                 initializeBeacon()
                 START_STICKY  // El OS reinicia el servicio si lo mata
             }
             ACTION_START_DEMO -> {
                 // Arranque idéntico a la baliza real: ForegroundService + WakeLock.
-                startForeground(NOTIFICATION_ID, buildNotification("Modo demostración activo"))
+                startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_demo_mode_active)))
                 acquireWakeLock()
                 initializeDemo()
                 START_STICKY
@@ -97,9 +97,10 @@ class BansheeBeaconService : Service() {
                 delay(1000)
                 triageEngine.startTriageSequence { result ->
                     triageResult = result
-                    Timber.i("BansheeBeaconService: triaje completado — prioridad ${result.priority.label}")
+                    val priorityLabel = getString(result.priority.labelRes)
+                    Timber.i("BansheeBeaconService: triaje completado — prioridad $priorityLabel")
                     startPeriodicTransmission(result)
-                    updateNotification("Baliza activa — ${result.priority.label}")
+                    updateNotification(getString(R.string.notification_beacon_active, priorityLabel))
                 }
             }
         }
@@ -119,9 +120,10 @@ class BansheeBeaconService : Service() {
         triageEngine.initializeTts {
             triageEngine.startScriptedTriage(DEMO_SCRIPT) { result ->
                 triageResult = result
-                Timber.i("BansheeBeaconService: demo completada — prioridad ${result.priority.label}")
+                val priorityLabel = getString(result.priority.labelRes)
+                Timber.i("BansheeBeaconService: demo completada — prioridad $priorityLabel")
                 startPeriodicTransmission(result)
-                updateNotification("Demo activa — ${result.priority.label}")
+                updateNotification(getString(R.string.notification_demo_active, priorityLabel))
             }
         }
     }
@@ -164,7 +166,7 @@ class BansheeBeaconService : Service() {
 
     private fun buildNotification(text: String): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("BANSHEE — Alerta Sísmica")
+            .setContentTitle(getString(R.string.notification_title))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_beacon_active)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -181,10 +183,10 @@ class BansheeBeaconService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "BANSHEE Beacon de Emergencia",
+            getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Baliza sísmica activa durante emergencias sísmicas"
+            description = getString(R.string.notification_channel_desc)
             setBypassDnd(true)
         }
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BANSHEE</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_subtitle">Sistema de Baliza Sísmica de Rescate</string>
+    <string name="onboarding_mode_beacon">MODO BALIZA</string>
+    <string name="onboarding_mode_beacon_hint">Estoy atrapado — activar transmisión</string>
+    <string name="onboarding_mode_rescuer">MODO RESCATISTA</string>
+    <string name="onboarding_mode_rescuer_hint">Buscar víctimas con el geófono</string>
+    <string name="onboarding_simulation">Modo simulación DSP</string>
+    <string name="onboarding_footer">Kiroween 2026 · Resurrection Category</string>
+    <string name="onboarding_registered_title">Dispositivo protegido</string>
+    <string name="onboarding_registered_body">Recibirás alertas automáticas si se detecta un sismo en tu zona</string>
+    <string name="onboarding_registering">Registrando dispositivo…</string>
+    <string name="onboarding_register_title">Protege tu dispositivo</string>
+    <string name="onboarding_register_body">Regístrate para recibir alertas sísmicas automáticas</string>
+    <string name="onboarding_register_action">Activar protección</string>
+    <string name="onboarding_register_error">Error al registrar</string>
+
+    <!-- Beacon -->
+    <string name="beacon_mode_title">MODO BALIZA</string>
+    <string name="beacon_phase_ready">Listo para activar</string>
+    <string name="beacon_phase_triage_default">Evaluando estado…</string>
+    <string name="beacon_phase_transmitting">Transmitiendo\nvía LRA</string>
+    <string name="beacon_tech_modulation">Modulación: CSS Chirp 100→250 Hz</string>
+    <string name="beacon_tech_preamble">Preámbulo: Barker-13</string>
+    <string name="beacon_tech_interval">Intervalo: cada 30 segundos</string>
+    <string name="beacon_tech_wakelock">WakeLock: PARTIAL activo</string>
+    <string name="beacon_button_stop">DETENER BALIZA</string>
+    <string name="beacon_button_start">ACTIVAR BALIZA</string>
+
+    <!-- Rescuer -->
+    <string name="rescuer_mode_title">MODO RESCATISTA</string>
+    <string name="rescuer_button_stop">DETENER GEÓFONO</string>
+    <string name="rescuer_button_start">INICIAR ESCUCHA</string>
+    <string name="rescuer_victim_map">MAPA DE VÍCTIMAS</string>
+    <string name="rescuer_detected_count">%d detectadas</string>
+    <string name="rescuer_empty_listening_title">Escuchando…</string>
+    <string name="rescuer_empty_idle_title">Sin víctimas</string>
+    <string name="rescuer_empty_listening_body">Apoya el teléfono contra los escombros</string>
+    <string name="rescuer_empty_idle_body">Sin víctimas detectadas todavía</string>
+    <string name="rescuer_metric_status">Estado</string>
+    <string name="rescuer_status_conscious">Consciente</string>
+    <string name="rescuer_status_unresponsive">Sin respuesta</string>
+    <string name="rescuer_metric_snr">SNR</string>
+    <string name="rescuer_metric_position">Posición</string>
+    <string name="rescuer_action_located">LOCALIZADA</string>
+    <string name="rescuer_action_rescuing">EN RESCATE</string>
+
+    <!-- Simulation -->
+    <string name="simulation_mode_title">SIMULACIÓN DSP</string>
+    <string name="simulation_depth_label">Profundidad de escombros: %d m</string>
+    <string name="simulation_noise_label">Ruido de fondo: %d dB SNR</string>
+    <string name="simulation_rebar_mesh">Malla de acero (jaula de Faraday)</string>
+    <string name="simulation_button_run">Simular</string>
+    <string name="simulation_button_sweep">Barrido</string>
+    <string name="simulation_result_recovered">SEÑAL RECUPERADA</string>
+    <string name="simulation_result_lost">SEÑAL PERDIDA</string>
+    <string name="simulation_metric_barker">Preámbulo Barker</string>
+    <string name="simulation_barker_detected">Detectado</string>
+    <string name="simulation_barker_not_detected">No detectado</string>
+    <string name="simulation_metric_attenuation">Atenuación</string>
+    <string name="simulation_metric_channel_snr">SNR del canal</string>
+    <string name="simulation_metric_ber">Tasa error de bits</string>
+    <string name="simulation_metric_depth">Profundidad</string>
+    <string name="simulation_depth_mesh_suffix"> + malla</string>
+    <string name="simulation_metric_decoded_triage">Triaje decodificado</string>
+    <string name="simulation_performance_curve">CURVA DE RENDIMIENTO</string>
+    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = profundidad (1–15 m)</string>
+
+    <!-- Triage questions -->
+    <string name="triage_q_conscious">¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO.</string>
+    <string name="triage_q_breathing">¿Puedes respirar sin mucha dificultad? UNA vez SÍ, DOS veces NO.</string>
+    <string name="triage_q_chest_pain">¿Sientes dolor fuerte en el pecho? UNA vez SÍ, DOS veces NO.</string>
+    <string name="triage_q_can_move">¿Puedes mover algún brazo o pierna? UNA vez SÍ, DOS veces NO.</string>
+    <string name="triage_q_others_nearby">¿Hay alguien más contigo? UNA vez SÍ, DOS veces NO.</string>
+
+    <!-- Triage intros (TTS) -->
+    <string name="triage_intro">BANSHEE activado. Sistema de rescate sísmico. Golpea el teléfono UNA vez para decir SÍ. Golpea DOS veces para decir NO. Comenzando evaluación.</string>
+    <string name="triage_intro_demo">BANSHEE activado. Modo demostración. Reproduciendo evaluación guionizada.</string>
+
+    <!-- Triage announcements (TTS) -->
+    <string name="triage_announce_green">Evaluación completada. Prioridad verde. Ayuda en camino. Mantente tranquilo.</string>
+    <string name="triage_announce_yellow">Evaluación completada. Prioridad amarilla. No te muevas. Ayuda en camino.</string>
+    <string name="triage_announce_red">Evaluación completada. Prioridad roja. Rescatistas alertados. Mantén la calma.</string>
+    <string name="triage_announce_black">BANSHEE activo. Transmitiendo ubicación.</string>
+
+    <!-- Triage priority labels -->
+    <string name="priority_green_label">VERDE — Caminante</string>
+    <string name="priority_yellow_label">AMARILLO — Diferido</string>
+    <string name="priority_red_label">ROJO — Inmediato</string>
+    <string name="priority_black_label">NEGRO — Sin respuesta</string>
+
+    <!-- Priority chips -->
+    <string name="priority_green_chip">ESTABLE</string>
+    <string name="priority_yellow_chip">MODERADA</string>
+    <string name="priority_red_chip">CRÍTICA</string>
+    <string name="priority_black_chip">CRÍTICA MÁX.</string>
+
+    <!-- Rescue status chips -->
+    <string name="rescue_status_located">LOCALIZADA</string>
+    <string name="rescue_status_rescuing">EN RESCATE</string>
+    <string name="rescue_status_rescued">RESCATADA</string>
+
+    <!-- Navigation -->
+    <string name="nav_back">Volver</string>
+
+    <!-- Notifications -->
+    <string name="notification_title">BANSHEE — Alerta Sísmica</string>
+    <string name="notification_alert_active">Alerta sísmica activa</string>
+    <string name="notification_demo_mode_active">Modo demostración activo</string>
+    <string name="notification_beacon_active">Baliza activa — %1$s</string>
+    <string name="notification_demo_active">Demo activa — %1$s</string>
+    <string name="notification_channel_name">BANSHEE Beacon de Emergencia</string>
+    <string name="notification_channel_desc">Baliza sísmica activa durante emergencias sísmicas</string>
+
+    <!-- Consent -->
+    <string name="consent_title">Privacidad y consentimiento</string>
+    <string name="consent_body">BANSHEE procesa tu ubicación, el token FCM y datos de triaje de salud para coordinar el rescate sísmico. Revisa la política antes de activar la protección.</string>
+    <string name="consent_accept">Aceptar y continuar</string>
+    <string name="consent_back">Volver</string>
+    <string name="consent_onboarding_link">Política de privacidad</string>
+
+    <!-- Privacy policy (in-app render) -->
+    <string name="privacy_title">Política de privacidad</string>
+    <string name="privacy_body">BANSHEE es una aplicación de rescate en emergencias. Recopila los siguientes datos solo para localizar y asistir a personas atrapadas tras un sismo:\n\n• Ubicación GPS: usada para asociar las alertas sísmicas a tu zona y para aproximar la posición de una víctima ante los rescatistas.\n• Token FCM: usado para entregar notificaciones push de alerta.\n• Datos de triaje de salud (consciente, respiración, dolor de pecho, movilidad, otros cerca): datos de emergencia compartidos con los rescatistas para coordinación.\n• Autenticación anónima de Firebase y almacenamiento en Firestore/GCP.\n\nEste texto no es asesoría legal; un despliegue en producción requiere revisión legal profesional.</string>
+</resources>

@@ -13,12 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.banshee.android.R
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
 import com.banshee.android.ui.components.PrimaryButton
@@ -105,7 +107,7 @@ fun OnboardingScreen(
                     )
                     Spacer(modifier = Modifier.height(BansheeSpacing.sm))
                     Text(
-                        text = "Sistema de Baliza Sísmica de Rescate",
+                        text = stringResource(R.string.onboarding_subtitle),
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -143,7 +145,7 @@ fun OnboardingScreen(
                     verticalArrangement = Arrangement.spacedBy(BansheeSpacing.md)
                 ) {
                     PrimaryButton(
-                        text = "MODO BALIZA",
+                        text = stringResource(R.string.onboarding_mode_beacon),
                         onClick = onBeaconMode,
                         icon = BansheeIcons.Alarm,
                         containerColor = BansheeRed,
@@ -152,7 +154,7 @@ fun OnboardingScreen(
                             .height(72.dp)
                     )
                     Text(
-                        "Estoy atrapado — activar transmisión",
+                        stringResource(R.string.onboarding_mode_beacon_hint),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -160,7 +162,7 @@ fun OnboardingScreen(
                     Spacer(Modifier.height(BansheeSpacing.xs))
 
                     SecondaryButton(
-                        text = "MODO RESCATISTA",
+                        text = stringResource(R.string.onboarding_mode_rescuer),
                         onClick = onRescuerMode,
                         icon = BansheeIcons.Search,
                         contentColor = BansheeAmber,
@@ -169,7 +171,7 @@ fun OnboardingScreen(
                             .height(72.dp)
                     )
                     Text(
-                        "Buscar víctimas con el geófono",
+                        stringResource(R.string.onboarding_mode_rescuer_hint),
                         fontSize = 12.sp,
                         color = BansheeAmber.copy(alpha = 0.7f)
                     )
@@ -186,13 +188,13 @@ fun OnboardingScreen(
                     )
                     Spacer(Modifier.width(BansheeSpacing.sm))
                     Text(
-                        "Modo simulación DSP",
+                        stringResource(R.string.onboarding_simulation),
                         fontSize = 13.sp,
                         color = BansheeGreen.copy(alpha = 0.8f)
                     )
                 }
                 Text(
-                    text = "Kiroween 2026 · Resurrection Category",
+                    text = stringResource(R.string.onboarding_footer),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                     modifier = Modifier.padding(bottom = BansheeSpacing.md)
@@ -232,7 +234,7 @@ private fun RegistrationStatusCard(
                         )
                         Spacer(Modifier.width(BansheeSpacing.sm))
                         Text(
-                            "Dispositivo protegido",
+                            stringResource(R.string.onboarding_registered_title),
                             color = BansheeGreen,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
@@ -240,7 +242,7 @@ private fun RegistrationStatusCard(
                     }
                     Spacer(Modifier.height(BansheeSpacing.xs))
                     Text(
-                        "Recibirás alertas automáticas si se detecta un sismo en tu zona",
+                        stringResource(R.string.onboarding_registered_body),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -252,23 +254,23 @@ private fun RegistrationStatusCard(
                         color = BansheeAmber
                     )
                     Spacer(Modifier.height(BansheeSpacing.sm))
-                    Text("Registrando dispositivo...", fontSize = 12.sp)
+                    Text(stringResource(R.string.onboarding_registering), fontSize = 12.sp)
                 }
                 else -> {
                     Text(
-                        "Protege tu dispositivo",
+                        stringResource(R.string.onboarding_register_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
                     Text(
-                        "Regístrate para recibir alertas sísmicas automáticas",
+                        stringResource(R.string.onboarding_register_body),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                     Spacer(Modifier.height(BansheeSpacing.md))
                     PrimaryButton(
-                        text = "Activar protección",
+                        text = stringResource(R.string.onboarding_register_action),
                         onClick = onRegister,
                         containerColor = BansheeAmber
                     )

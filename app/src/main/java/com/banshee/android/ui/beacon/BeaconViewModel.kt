@@ -51,7 +51,7 @@ class BeaconViewModel @Inject constructor(
         BeaconUiState(
             phase = phase,
             active = phase != BeaconPhase.READY,
-            currentQuestionPrompt = currentQuestion?.prompt,
+            currentQuestionPromptRes = currentQuestion?.promptRes,
             priority = priority
         )
     }.stateIn(
@@ -86,6 +86,6 @@ class BeaconViewModel @Inject constructor(
 data class BeaconUiState(
     val phase: BeaconPhase = BeaconPhase.READY,
     val active: Boolean = false,
-    val currentQuestionPrompt: String? = null,
+    @get:androidx.annotation.StringRes val currentQuestionPromptRes: Int? = null,
     val priority: TriagePriority? = null
 )

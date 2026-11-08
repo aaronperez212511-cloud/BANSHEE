@@ -66,7 +66,7 @@ class VictimSyncRepository @Inject constructor(
                 .add(victim)
                 .await()
 
-            Timber.i("VictimSync: víctima reportada ${docRef.id} — prioridad ${triage.priority.label}")
+            Timber.i("VictimSync: víctima reportada ${docRef.id} — prioridad ${triage.priority.name}")
             Result.success(docRef.id)
         } catch (e: Exception) {
             Timber.e(e, "VictimSync: fallo al reportar víctima")

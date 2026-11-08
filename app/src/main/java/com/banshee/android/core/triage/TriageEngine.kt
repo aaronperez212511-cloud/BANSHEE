@@ -6,6 +6,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.speech.tts.TextToSpeech
+import androidx.annotation.StringRes
+import com.banshee.android.R
 import com.banshee.android.core.seismic.StaLtaDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -92,20 +94,19 @@ class TriageEngine @Inject constructor(
 
     /**
      * Inicializa el motor TTS. Debe llamarse antes de iniciar el triaje.
-     * Intenta español primero, luego el idioma del sistema.
+     * Usa el idioma del dispositivo (i18n) con fallback a inglés si no hay voz.
      */
     fun initializeTts(onReady: () -> Unit) {
         tts = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                // Intentar español (mayor penetración en Latinoamérica)
-                val result = tts?.setLanguage(Locale("es", "MX"))
-                ttsReady = result != TextToSpeech.LANG_NOT_SUPPORTED &&
-                           result != TextToSpeech.LANG_MISSING_DATA
-
-                if (!ttsReady) {
-                    tts?.setLanguage(Locale.getDefault())
-                    ttsReady = true
+                // Seguir el idioma del dispositivo; si no hay voz instalada para
+                // ese locale, caer a inglés (fallback universal de Android).
+                val result = tts?.setLanguage(Locale.getDefault())
+                if (result == TextToSpeech.LANG_NOT_SUPPORTED ||
+                    result == TextToSpeech.LANG_MISSING_DATA) {
+                    tts?.setLanguage(Locale.ENGLISH)
                 }
+                ttsReady = true
 
                 tts?.setSpeechRate(0.85f) // Más lento — condiciones de estrés
                 tts?.setPitch(1.0f)
@@ -127,19 +128,14 @@ class TriageEngine @Inject constructor(
         _triageState.value = TriageState.Active
 
         // Mensaje de orientación inicial
-        speak(
-            "BANSHEE activado. Sistema de rescate sísmico. " +
-            "Golpea el teléfono UNA vez para decir SÍ. " +
-            "Golpea DOS veces para decir NO. " +
-            "Comenzando evaluación."
-        ) {
+        speak(context.getString(R.string.triage_intro)) {
             askQuestion(TriageQuestion.CONSCIOUS, onComplete)
         }
     }
 
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
         _currentQuestion.value = question
-        speak(question.prompt) {
+        speak(context.getString(question.promptRes)) {
             awaitTapResponse(timeoutMs = TAP_TIMEOUT_MS) { answered ->
                 triageAnswers[question] = answered
 
@@ -177,10 +173,7 @@ class TriageEngine @Inject constructor(
         triageAnswers.clear()
 
         scriptedScope.launch {
-            speak(
-                "BANSHEE activado. Modo demostración. " +
-                "Reproduciendo evaluación guionizada."
-            ) {}
+            speak(context.getString(R.string.triage_intro_demo)) {}
             delay(SCRIPTED_INTRO_DELAY_MS)
             runScriptedQuestion(TriageQuestion.CONSCIOUS, script, 0, onComplete)
         }
@@ -198,7 +191,7 @@ class TriageEngine @Inject constructor(
         onComplete: (TriageResult) -> Unit
     ) {
         _currentQuestion.value = question
-        speak(question.prompt) {}
+        speak(context.getString(question.promptRes)) {}
 
         scriptedScope.launch {
             // Pausa realista entre la locución de la pregunta y la respuesta.
@@ -330,10 +323,10 @@ class TriageEngine @Inject constructor(
 
     private fun announceResult(result: TriageResult) {
         val message = when (result.priority) {
-            TriagePriority.GREEN  -> "Evaluación completada. Prioridad verde. Ayuda en camino. Mantente tranquilo."
-            TriagePriority.YELLOW -> "Evaluación completada. Prioridad amarilla. No te muevas. Ayuda en camino."
-            TriagePriority.RED    -> "Evaluación completada. Prioridad roja. Rescatistas alertados. Mantén la calma."
-            TriagePriority.BLACK  -> "BANSHEE activo. Transmitiendo ubicación."
+            TriagePriority.GREEN  -> context.getString(R.string.triage_announce_green)
+            TriagePriority.YELLOW -> context.getString(R.string.triage_announce_yellow)
+            TriagePriority.RED    -> context.getString(R.string.triage_announce_red)
+            TriagePriority.BLACK  -> context.getString(R.string.triage_announce_black)
         }
         speak(message) {}
     }
@@ -381,29 +374,19 @@ class TriageEngine @Inject constructor(
 // Modelos de datos
 // ─────────────────────────────────────────────────────────
 
-enum class TriageQuestion(val prompt: String) {
-    CONSCIOUS(
-        "¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO."
-    ),
-    BREATHING(
-        "¿Puedes respirar sin mucha dificultad? UNA vez SÍ, DOS veces NO."
-    ),
-    CHEST_PAIN(
-        "¿Sientes dolor fuerte en el pecho? UNA vez SÍ, DOS veces NO."
-    ),
-    CAN_MOVE(
-        "¿Puedes mover algún brazo o pierna? UNA vez SÍ, DOS veces NO."
-    ),
-    OTHERS_NEARBY(
-        "¿Hay alguien más contigo? UNA vez SÍ, DOS veces NO."
-    )
+enum class TriageQuestion(@StringRes val promptRes: Int) {
+    CONSCIOUS(R.string.triage_q_conscious),
+    BREATHING(R.string.triage_q_breathing),
+    CHEST_PAIN(R.string.triage_q_chest_pain),
+    CAN_MOVE(R.string.triage_q_can_move),
+    OTHERS_NEARBY(R.string.triage_q_others_nearby)
 }
 
-enum class TriagePriority(val code: Int, val label: String) {
-    GREEN(0, "VERDE — Caminante"),
-    YELLOW(1, "AMARILLO — Diferido"),
-    RED(2, "ROJO — Inmediato"),
-    BLACK(3, "NEGRO — Sin respuesta")
+enum class TriagePriority(val code: Int, @StringRes val labelRes: Int) {
+    GREEN(0, R.string.priority_green_label),
+    YELLOW(1, R.string.priority_yellow_label),
+    RED(2, R.string.priority_red_label),
+    BLACK(3, R.string.priority_black_label)
 }
 
 data class TriageResult(

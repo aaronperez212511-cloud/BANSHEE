@@ -15,11 +15,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.banshee.android.R
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
 import com.banshee.android.ui.components.PrimaryButton
@@ -88,12 +90,12 @@ fun BeaconScreen(
             TextButton(onClick = onBack) {
                 Icon(
                     imageVector = BansheeIcons.Back,
-                    contentDescription = "Volver",
+                    contentDescription = stringResource(R.string.nav_back),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(BansheeSpacing.xs))
-                Text("Volver", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                Text(stringResource(R.string.nav_back), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             }
             // Long-press en el título: dispara el modo demo guionizado.
             Row(
@@ -112,7 +114,7 @@ fun BeaconScreen(
                 )
                 Spacer(Modifier.width(BansheeSpacing.sm))
                 Text(
-                    text = "MODO BALIZA",
+                    text = stringResource(R.string.beacon_mode_title),
                     fontWeight = FontWeight.Bold,
                     color = BansheeRed
                 )
@@ -152,10 +154,11 @@ fun BeaconScreen(
                 Spacer(modifier = Modifier.height(BansheeSpacing.sm))
                 Text(
                     text = when (uiState.phase) {
-                        BeaconPhase.READY        -> "Listo para activar"
+                        BeaconPhase.READY        -> stringResource(R.string.beacon_phase_ready)
                         BeaconPhase.TRIAGE       ->
-                            uiState.currentQuestionPrompt ?: "Evaluando estado..."
-                        BeaconPhase.TRANSMITTING -> "Transmitiendo\nvía LRA"
+                            uiState.currentQuestionPromptRes?.let { stringResource(it) }
+                                ?: stringResource(R.string.beacon_phase_triage_default)
+                        BeaconPhase.TRANSMITTING -> stringResource(R.string.beacon_phase_transmitting)
                     },
                     textAlign = TextAlign.Center,
                     fontSize = 18.sp,
@@ -173,13 +176,13 @@ fun BeaconScreen(
         ) {
             BansheeCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(BansheeSpacing.xs)) {
-                    Text("Modulación: CSS Chirp 100→250 Hz", fontSize = 12.sp,
+                    Text(stringResource(R.string.beacon_tech_modulation), fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    Text("Preámbulo: Barker-13", fontSize = 12.sp,
+                    Text(stringResource(R.string.beacon_tech_preamble), fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    Text("Intervalo: cada 30 segundos", fontSize = 12.sp,
+                    Text(stringResource(R.string.beacon_tech_interval), fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    Text("WakeLock: PARTIAL activo", fontSize = 12.sp,
+                    Text(stringResource(R.string.beacon_tech_wakelock), fontSize = 12.sp,
                         color = BansheeGreen)
                 }
             }
@@ -187,7 +190,8 @@ fun BeaconScreen(
 
         // Botón principal de activación
         PrimaryButton(
-            text = if (active) "DETENER BALIZA" else "ACTIVAR BALIZA",
+            text = if (active) stringResource(R.string.beacon_button_stop)
+                   else stringResource(R.string.beacon_button_start),
             onClick = {
                 if (!active) {
                     if (demo) viewModel.startDemo() else viewModel.startBeacon()

@@ -13,7 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.banshee.android.R
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
 import com.banshee.android.ui.theme.BansheeRed
@@ -77,10 +79,10 @@ fun StatusChip(
 @Composable
 fun PriorityChip(priority: String, modifier: Modifier = Modifier) {
     val (label, color, icon) = when (priority) {
-        "RED"    -> Triple("CRÍTICA", BansheeRed, BansheeIcons.Alarm)
-        "YELLOW" -> Triple("MODERADA", BansheeAmber, BansheeIcons.Alarm)
-        "GREEN"  -> Triple("ESTABLE", BansheeGreen, BansheeIcons.Check)
-        "BLACK"  -> Triple("CRÍTICA MÁX.", BansheeBlack, BansheeIcons.Cross)
+        "RED"    -> Triple(stringResource(R.string.priority_red_chip), BansheeRed, BansheeIcons.Alarm)
+        "YELLOW" -> Triple(stringResource(R.string.priority_yellow_chip), BansheeAmber, BansheeIcons.Alarm)
+        "GREEN"  -> Triple(stringResource(R.string.priority_green_chip), BansheeGreen, BansheeIcons.Check)
+        "BLACK"  -> Triple(stringResource(R.string.priority_black_chip), BansheeBlack, BansheeIcons.Cross)
         else     -> Triple(priority, BansheeAmber, BansheeIcons.Alarm)
     }
     StatusChip(label = label, color = color, icon = icon, modifier = modifier)
@@ -92,9 +94,9 @@ fun PriorityChip(priority: String, modifier: Modifier = Modifier) {
 @Composable
 fun RescueStatusChip(status: String, modifier: Modifier = Modifier) {
     val (label, color, icon) = when (status) {
-        "LOCATED"  -> Triple("LOCALIZADA", BansheeRed, BansheeIcons.Location)
-        "RESCUING" -> Triple("EN RESCATE", BansheeAmber, BansheeIcons.Search)
-        "RESCUED"  -> Triple("RESCATADA", BansheeGreen, BansheeIcons.Check)
+        "LOCATED"  -> Triple(stringResource(R.string.rescue_status_located), BansheeRed, BansheeIcons.Location)
+        "RESCUING" -> Triple(stringResource(R.string.rescue_status_rescuing), BansheeAmber, BansheeIcons.Search)
+        "RESCUED"  -> Triple(stringResource(R.string.rescue_status_rescued), BansheeGreen, BansheeIcons.Check)
         else       -> Triple(status, BansheeAmber, BansheeIcons.Location)
     }
     StatusChip(label = label, color = color, icon = icon, modifier = modifier)
