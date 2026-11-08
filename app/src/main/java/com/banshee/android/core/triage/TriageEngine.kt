@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.speech.tts.TextToSpeech
+import com.banshee.android.core.seismic.StaLtaDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,16 @@ class TriageEngine @Inject constructor(
     // Acelerómetro para detección de golpes
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
+    // Detector STA/LTA recursivo — reemplaza el umbral fijo en g por una
+    // detección de contraste adaptativa al ruido de fondo (método sismológico).
+    private val staLta = StaLtaDetector(
+        sampleRateHz = 200.0,
+        staWindowSec = 0.15,
+        ltaWindowSec = 3.0,
+        triggerRatio = 4.0,
+        detriggerRatio = 1.5
+    )
 
     // Estado del detector de golpes
     private var awaitingResponse = false
@@ -218,6 +229,7 @@ class TriageEngine @Inject constructor(
         tapCount = 0
         awaitingResponse = true
         onResponseCallback = null
+        staLta.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
 
         // Timeout: si no hay respuesta → asume NO
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -235,9 +247,15 @@ class TriageEngine @Inject constructor(
     }
 
     /**
-     * Detecta golpes físicos en el acelerómetro.
-     * Un pico de aceleración > TAP_THRESHOLD_G se considera un golpe.
-     * Dos golpes en < DOUBLE_TAP_WINDOW_MS = NO, uno solo = SÍ.
+     * Detecta golpes físicos en el acelerómetro mediante STA/LTA recursivo.
+     *
+     * En lugar de un umbral fijo en g (frágil ante ruido y golpes débiles), el
+     * detector STA/LTA dispara por el CONTRASTE de energía instantánea frente al
+     * ruido de fondo adaptativo — el mismo método de los sismógrafos de red.
+     * Esto permite captar el golpe de una víctima exhausta y rechazar vibración
+     * ambiental continua (un camión pasando) que un umbral fijo confundiría.
+     *
+     * Un golpe (flanco de disparo STA/LTA) = SÍ; dos golpes en la ventana = NO.
      */
     override fun onSensorChanged(event: SensorEvent) {
         if (!awaitingResponse) return
@@ -247,16 +265,20 @@ class TriageEngine @Inject constructor(
         val ay = event.values[1]
         val az = event.values[2]
         val magnitude = sqrt(ax * ax + ay * ay + az * az.toDouble())
-        val delta = abs(magnitude - SensorManager.GRAVITY_EARTH)
+        // Remover la gravedad para alimentar al STA/LTA con la componente dinámica
+        val dynamic = abs(magnitude - SensorManager.GRAVITY_EARTH)
 
-        if (delta > TAP_THRESHOLD_G) {
+        val sample = staLta.process(dynamic)
+
+        // Solo el flanco de disparo cuenta como un golpe nuevo (histéresis interna)
+        if (sample.eventTriggered) {
             val now = System.currentTimeMillis()
             if (now - lastTapTime > TAP_DEBOUNCE_MS) {
                 tapCount++
                 lastTapTime = now
-                Timber.d("TriageEngine: golpe detectado #$tapCount (Δg=$delta)")
+                Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
 
-                // Esperar un poco más para detectar segundo golpe
+                // Esperar la ventana de doble golpe para decidir SÍ/NO
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                     if (awaitingResponse) {
                         val isYes = tapCount == 1
