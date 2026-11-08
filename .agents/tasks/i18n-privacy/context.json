@@ -1,0 +1,32 @@
+{
+  "project_type": "App Android (Kotlin + Jetpack Compose + Hilt), APK única con modos splash/onboarding/baliza(víctima)/rescatista/simulación. Backend Firebase desplegado y fuera de alcance.",
+  "language": "Kotlin (JVM target 17). Comentarios en español, identificadores en inglés. Cada clase con KDoc del fundamento físico.",
+  "build_system": "Gradle (AGP 8.7.3, Kotlin 2.1.0, KSP) con version catalog en gradle/libs.versions.toml. Compose via BOM (libs de compose SIN versión explícita). Plugins: hilt, ksp, google-services, firebase-crashlytics, kotlin-compose. compileSdk=35, minSdk=26, targetSdk=35. DataStore ya disponible: libs.datastore.preferences. appcompat ya disponible: libs.appcompat.",
+  "test_framework": "junit 4.13.2 (testImplementation) y compose-ui-test-junit4 (androidTest). NO hay tests JVM ni de UI hoy: app/src/test/java/com/banshee/android y app/src/androidTest/java/com/banshee/android están VACÍOS. La build es la verificación principal; no se añaden tests (el brief no los pide).",
+  "build_command": ".\\gradlew.bat assembleDebug --no-configuration-cache",
+  "test_command": "N/A (no hay tests). La verificación que prueba el trabajo es assembleDebug con BUILD SUCCESSFUL.",
+  "verification_instructions": "Desde c:\\Users\\ferna\\BANSHEE en PowerShell (Windows) ejecutar `.\\gradlew.bat assembleDebug --no-configuration-cache` y confirmar `BUILD SUCCESSFUL`. Para i18n: confirmar que no quedan literales de usuario en español dentro de app/src/main/java/.../ui/** ni en los strings de usuario del servicio/TriageEngine (grep de apoyo de 'Volver', 'Activar protección', 'DETENER BALIZA', 'SEÑAL RECUPERADA'; grep NO sustituye la build). Confirmar que existe app/src/main/res/values-es/strings.xml con las mismas claves que values/strings.xml.",
+  "snapshot_or_generated_files": "Ninguno que se chequee al repo. app/build/ contiene artefactos (no versionar).",
+  "environment_constraints": "Windows + PowerShell (pwsh). Usar `.\\gradlew.bat` (NO ./gradlew). Siempre pasar --no-configuration-cache. NO editar google-services.json ni archivos de firma. NO tocar el backend. Commits locales en la rama actual; NUNCA push.",
+  "contribution_requirements": "Steering .kiro/steering/project.md (inclusion:always) y hook .kiro/hooks/dsp-physics-check.json imponen: solo LRA via VibrationEffect (NUNCA altavoz para transmisión sísmica); solo CSS chirp + Barker (NUNCA FSK); ForegroundService se inicia con startForegroundService() y startService() solo para STOP a un servicio ya activo; chirp 100-250 Hz intacto; NO liberar WakeLock si la alerta está activa; comentarios en español, identificadores en inglés; cada clase con KDoc del fundamento físico; NUNCA la palabra 'infrasónico'/'infrasound' en código, comentarios, UI ni documentos. NO cambiar algoritmos del núcleo DSP (core/acoustic, core/seismic) ni parámetros de frecuencia. NO tocar el modo demo guionizado ni el estado real del BeaconViewModel salvo para usar recursos de strings. NO romper la navegación existente.",
+  "key_patterns": "ViewModels @HiltViewModel exponen StateFlow via MutableStateFlow + asStateFlow, consumidos en Compose con hiltViewModel() + collectAsStateWithLifecycle(). RescuerViewModel y BeaconViewModel inyectan @ApplicationContext context (patrón para getString en VM). TriageEngine es @Singleton con @ApplicationContext context (puede llamar context.getString). BansheeBeaconService es @AndroidEntryPoint (Service: usa getString directo). Compose usa stringResource(R.string....); código no-Compose usa context.getString(...). Los enums TriageQuestion(val prompt: String) y TriagePriority(val code, val label: String) llevan strings hardcodeados en español; como los enums no tienen Context, se reemplaza el String por @StringRes val ...Res: Int (import androidx.annotation.StringRes) y se resuelve en el punto de uso. Colores en ui/theme/BansheeTheme.kt (BansheeRed/Amber/Green). Componentes reutilizables en ui/components/ (BansheeCard, PrimaryButton/SecondaryButton, StatusChip/PriorityChip/RescueStatusChip, MetricRow, EmptyState, BansheeIcons).",
+  "relevant_files": [
+    "app/src/main/res/values/strings.xml",
+    "app/src/main/java/com/banshee/android/core/triage/TriageEngine.kt",
+    "app/src/main/java/com/banshee/android/service/BansheeBeaconService.kt",
+    "app/src/main/java/com/banshee/android/data/firebase/VictimSyncRepository.kt",
+    "app/src/main/java/com/banshee/android/ui/onboarding/OnboardingScreen.kt",
+    "app/src/main/java/com/banshee/android/ui/onboarding/OnboardingViewModel.kt",
+    "app/src/main/java/com/banshee/android/ui/beacon/BeaconScreen.kt",
+    "app/src/main/java/com/banshee/android/ui/beacon/BeaconViewModel.kt",
+    "app/src/main/java/com/banshee/android/ui/rescuer/RescuerScreen.kt",
+    "app/src/main/java/com/banshee/android/ui/simulation/SimulationScreen.kt",
+    "app/src/main/java/com/banshee/android/ui/components/StatusChip.kt",
+    "app/src/main/java/com/banshee/android/BansheeNavHost.kt",
+    "app/src/main/java/com/banshee/android/MainActivity.kt",
+    "app/src/main/AndroidManifest.xml",
+    "README.md"
+  ],
+  "directory_structure": "app/src/main/java/com/banshee/android/: MainActivity.kt, BansheeNavHost.kt (OJO: el NavHost vive en el paquete raíz, NO bajo ui/). ui/{onboarding,beacon,rescuer,simulation,splash,theme,components}/. core/{acoustic,seismic,triage}/ = núcleo DSP (no tocar salvo extraer strings de usuario de triage y exponer resId). service/ = BansheeBeaconService (ForegroundService), BansheeMessagingService (FCM), BootReceiver. data/firebase/ = DeviceRegistrationRepository, VictimSyncRepository. res/{drawable,values}/ hoy solo tiene ic_launcher*, ic_beacon_active, strings.xml (8 claves en español), themes.xml. NO existe values-es/ todavía.",
+  "i18n_decisions": "Inglés = default (values/strings.xml). Español = values-es/strings.xml. El español actual del código es la fuente de verdad del significado; el inglés es traducción natural. TTS: initializeTts cambia Locale('es','MX') por Locale.getDefault() con fallback a Locale.ENGLISH si LANG_NOT_SUPPORTED/LANG_MISSING_DATA. Consentimiento = pantalla dedicada en NavHost (destino 'consent'), no diálogo modal. Política renderizada in-app desde string resources (offline-friendly), NO Intent a navegador. Claves con prefijos: onboarding_*, beacon_*, rescuer_*, simulation_*, triage_q_*, triage_announce_*, triage_intro/triage_intro_demo, priority_*_label, priority_*_chip, rescue_status_*, nav_back, notification_*, consent_*, privacy_*. Mantener BANSHEE como marca literal y app_name existente."
+}

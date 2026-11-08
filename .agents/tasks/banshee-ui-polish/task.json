@@ -1,0 +1,7 @@
+{
+  "task_id": "task-banshee-ui-polish",
+  "task_description": "Pulir end-to-end la UI/UX de la app Android BANSHEE con estetica hibrida 'Instrumento de emergencia' + 'Senal en la oscuridad': sistema de diseno (tipografia mono+sans, shapes, spacing, elevacion), reemplazo total de emojis por iconografia vectorial (material-icons-extended), componentes reutilizables en ui/components/, transiciones de navegacion + splash de marca, reconexion de BeaconScreen con estado REAL del servicio/TriageEngine via un BeaconViewModel nuevo, y un modo demo guionizado que avanza las 5 preguntas del TriageEngine existente y dispara la transmision LRA real. No se toca el nucleo DSP (salvo exponer estado), el backend, google-services.json ni archivos de firma.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

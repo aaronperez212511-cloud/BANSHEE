@@ -1,0 +1,7 @@
+{
+  "task_id": "task-i18n-privacy",
+  "task_description": "Internacionalizar (i18n) la app Android BANSHEE a inglés (default) + español (values-es), extrayendo TODOS los strings de UI/notificación/triaje hardcodeados (hoy en español) a recursos; TTS multilingüe siguiendo Locale.getDefault() con fallback a inglés; pantalla de consentimiento de privacidad bilingüe que bloquea el registro de dispositivo hasta aceptar, con enlace visible a la política desde el onboarding; documentos de política de privacidad bilingües (PRIVACY.md/PRIVACY.es.md) y READMEs bilingües (README.md inglés principal + README.es.md). No se toca el núcleo DSP, los parámetros de frecuencia, google-services.json, archivos de firma ni el backend. Nunca usar la palabra infrasónico/infrasound.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}
