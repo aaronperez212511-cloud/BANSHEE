@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Documentos bilingües en la raíz del repo: política de privacidad (PRIVACY.md inglés + PRIVACY.es.md español) que describe con precisión qué datos recopila BANSHEE y por qué, y READMEs bilingües (README.md con inglés como idioma principal + README.es.md con el español actual), enlazando PRIVACY desde ambos. Independiente del código Android (no afecta la build); se ordena al final para enlazar a lo ya construido.",
+  "status": "completed",
+  "steps": [
+    "Crear PRIVACY.md (inglés) en la raíz c:\\Users\\ferna\\BANSHEE. Cubrir cada dato con propósito, base/ubicación de almacenamiento y retención: ubicación GPS (intersección geográfica de alertas sísmicas), token FCM (push de alerta), datos de triaje de salud (consciente/respira/dolor de pecho/movilidad/otros cerca — marcados como datos de emergencia compartidos con rescatistas para coordinación), autenticación anónima de Firebase, almacenamiento en Firestore/GCP. Incluir descargo: no es asesoría legal y una puesta en producción real requiere revisión legal profesional. No usar 'infrasound'.",
+    "Crear PRIVACY.es.md (español) en la raíz con el mismo contenido traducido con naturalidad. No usar 'infrasónico'.",
+    "Reescribir README.md con el INGLÉS como idioma principal, conservando el contenido técnico actual (qué es BANSHEE, tabla de tecnologías resucitadas, por qué funciona la física LRA 150-250 Hz, diagrama de arquitectura, interfaz sin visibilidad, stack, licencia MIT). Añadir al inicio un enlace a la versión en español (README.es.md) y un enlace a PRIVACY.md. No usar 'infrasound'.",
+    "Crear README.es.md con el contenido español actual del README (preservarlo), con enlace de vuelta a README.md (English) y a PRIVACY.es.md. No usar 'infrasónico'."
+  ],
+  "acceptance_criteria": [
+    "Existen PRIVACY.md y PRIVACY.es.md en la raíz del repo y cubren los 5 tipos de dato (GPS, token FCM, triaje de salud, auth anónima Firebase, almacenamiento Firestore/GCP) con propósito, almacenamiento y retención, marcando el triaje como dato de emergencia compartido con rescatistas, e incluyen el descargo de no-asesoría-legal.",
+    "README.md está en inglés como idioma principal, conserva el contenido técnico y enlaza a README.es.md y a PRIVACY.md.",
+    "Existe README.es.md con el contenido en español y enlaces a README.md y PRIVACY.es.md.",
+    "Ningún documento usa la palabra 'infrasónico'/'infrasound'."
+  ],
+  "verification": [
+    "Revisión manual del contenido de PRIVACY.md/PRIVACY.es.md contra la checklist de 5 datos + descargo.",
+    "Confirmar que los enlaces relativos en README.md y README.es.md apuntan a archivos existentes (README.es.md, README.md, PRIVACY.md, PRIVACY.es.md).",
+    "grep de apoyo de 'infrasound'/'infrasónico' en PRIVACY*.md y README*.md -> vacío."
+  ],
+  "blocked_reason": null,
+  "findings": "Creados en la raíz del repo: PRIVACY.md (inglés), PRIVACY.es.md (español), README.es.md (español, contenido técnico original preservado). README.md reescrito con inglés como idioma principal (contenido técnico íntegro: qué es BANSHEE, tabla de tecnologías resucitadas, física LRA 150-250 Hz, diagrama de arquitectura, interfaz sin visibilidad, stack, licencia MIT). PRIVACY cubre los 5 datos (GPS, token FCM, triaje de salud marcado como dato de emergencia compartido con rescatistas, auth anónima Firebase, almacenamiento Firestore/GCP) con propósito/almacenamiento/retención + descargo de no-asesoría-legal. Enlaces relativos bilingües cruzados verificados (README<->README.es, PRIVACY<->PRIVACY.es, README->PRIVACY). Verificación: revisión manual de contenido OK; grep 'infrasound'/'infrasónico' en los 4 docs -> vacío; Test-Path confirma que los 4 archivos existen. Esta FEAT es solo docs: no afecta la build Android (assembleDebug no ejecutado). Marca BANSHEE y copyright/licencia MIT preservados. Nota: README original estaba en español; su contenido se trasladó a README.es.md."
+}

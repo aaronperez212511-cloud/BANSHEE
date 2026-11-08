@@ -1,49 +1,51 @@
 # BANSHEE 🔊📡
 
+> 🌐 Español: [README.es.md](README.es.md) · Privacy: [PRIVACY.md](PRIVACY.md)
+
 > **Resurrection Category — Kiroween 2026**
 >
-> Reviviendo los módems acústicos de los años 70 para salvar vidas bajo escombros.
+> Reviving the acoustic modems of the 1970s to save lives under the rubble.
 
 ---
 
-## ¿Qué es BANSHEE?
+## What is BANSHEE?
 
-BANSHEE transforma smartphones Android comerciales en **transcetores sísmicos interactivos** para rescate en desastres. Cuando un edificio colapsa, las víctimas quedan incomunicadas en segundos. BANSHEE resuelve el problema desde la física: convierte el **vibrador LRA** en una bocina sísmica de baja frecuencia que transmite a través de la estructura de escombros.
+BANSHEE turns commercial Android smartphones into **interactive seismic transceivers** for disaster rescue. When a building collapses, victims are cut off in seconds. BANSHEE solves the problem through physics: it turns the **LRA vibration motor** into a low-frequency seismic horn that transmits through the rubble structure.
 
-## La Resurrección
+## The Resurrection
 
-| Tecnología resucitada | Origen | Uso en BANSHEE |
-|----------------------|--------|----------------|
-| Módems acústicos FSK | 1970s | Principio base: datos via ondas mecánicas |
-| Chirp Spread Spectrum | Radares de pulso-compresión Guerra Fría | Resiliencia al multitrayecto en escombros |
-| Código Barker | Radar militar 1950s | Sincronización de paquetes en ruido sísmico |
-| Comunicación por chirp | Bioacústica de cetáceos | Modulación de baja frecuencia en medios densos |
+| Resurrected technology | Origin | Use in BANSHEE |
+|------------------------|--------|----------------|
+| FSK acoustic modems | 1970s | Base principle: data via mechanical waves |
+| Chirp Spread Spectrum | Cold War pulse-compression radar | Multipath resilience in rubble |
+| Barker code | 1950s military radar | Packet synchronization in seismic noise |
+| Chirp communication | Cetacean bioacoustics | Low-frequency modulation in dense media |
 
-## Por qué funciona donde otros fallan
+## Why it works where others fail
 
-Un altavoz convencional pierde **99.9% de su energía** al intentar penetrar concreto (Z_aire = 415 Rayls vs Z_concreto = 8×10⁶ Rayls). BANSHEE usa el **LRA** del smartphone a 150–250 Hz con acoplamiento estructural directo — sin pasar por el aire.
+A conventional loudspeaker loses **99.9% of its energy** trying to penetrate concrete (Z_air = 415 Rayls vs Z_concrete = 8×10⁶ Rayls). BANSHEE uses the smartphone's **LRA** at 150–250 Hz with direct structural coupling — never going through the air.
 
-## Arquitectura
+## Architecture
 
 ```
 BANSHEE-OPS Backend
-    ↓ USGS GeoJSON feed (M≥4.5, cada 1 min)
+    ↓ USGS GeoJSON feed (M≥4.5, every 1 min)
     ↓ FCM Data Message priority=HIGH
     ↓
 BANSHEE App (ForegroundService + WakeLock 72h)
-    ↓ TTS árbol de triaje + detección de golpes físicos
+    ↓ TTS triage tree + physical knock detection
     ↓ LRA: Barker-13 + CSS chirp 100→250 Hz
-    ↓ ~~~ ondas sísmicas en estructura ~~~
-    ↓ Acelerómetro MEMS como geófono de contacto
-    ↓ Filtro adaptado + cross-correlación
-    ↓ Decode → estado de triaje de la víctima
+    ↓ ~~~ seismic waves through structure ~~~
+    ↓ MEMS accelerometer as contact geophone
+    ↓ Matched filter + cross-correlation
+    ↓ Decode → victim triage status
 ```
 
-## Interfaz sin visibilidad
+## Eyes-free interface
 
-> 🔊 "¿Puedes escucharme? Golpea el teléfono UNA vez para SÍ, DOS veces para NO."
+> 🔊 "Can you hear me? Knock the phone ONCE for YES, TWICE for NO."
 
-Sin pantalla. Sin visión. Sin red. Un golpe en el suelo es suficiente.
+No screen. No sight. No network. A knock on the floor is enough.
 
 ## Stack
 
@@ -51,6 +53,10 @@ Sin pantalla. Sin visión. Sin red. Un golpe en el suelo es suficiente.
 - **DSP:** ChirpGenerator, BarkerCode, LraTransmitter, SeismicReceiver
 - **Backend:** Firebase Cloud Functions + Firestore + FCM
 
-## Licencia
+## Privacy
+
+BANSHEE collects only the minimal data needed to coordinate a rescue. See the full [Privacy Policy](PRIVACY.md).
+
+## License
 
 MIT License — Copyright (c) 2026 Aaron Perez
