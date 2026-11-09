@@ -26,6 +26,8 @@ BANSHEE transforma smartphones Android comerciales en **transcetores sísmicos i
 
 Un altavoz convencional pierde **99.9% de su energía** al intentar penetrar concreto (Z_aire = 415 Rayls vs Z_concreto = 8×10⁶ Rayls). BANSHEE usa el **LRA** del smartphone a 150–250 Hz con acoplamiento estructural directo — sin pasar por el aire.
 
+Un diseño anterior usaba un chirp (CSS) de 100→250 Hz y lo descartamos: el LRA no puede barrer frecuencia con la API de Android en teléfonos comunes, y un acelerómetro que muestrea a 200 Hz solo ve hasta 100 Hz (Nyquist), así que la vibración de 150–250 Hz llega aliasada; por eso BANSHEE ahora transmite encendido/apagado (vibra o silencio) y el receptor mide energía, que sí sobrevive al aliasing.
+
 ## Arquitectura
 
 ```

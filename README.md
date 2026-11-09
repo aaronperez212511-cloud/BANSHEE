@@ -26,6 +26,8 @@ BANSHEE turns commercial Android smartphones into **interactive seismic transcei
 
 A conventional loudspeaker loses **99.9% of its energy** trying to penetrate concrete (Z_air = 415 Rayls vs Z_concrete = 8×10⁶ Rayls). BANSHEE uses the smartphone's **LRA** at 150–250 Hz with direct structural coupling — never going through the air.
 
+An earlier design used a 100→250 Hz chirp (CSS), and we dropped it: the LRA cannot sweep frequency through Android's API on common phones, and an accelerometer sampled at 200 Hz only sees up to 100 Hz (Nyquist), so the 150–250 Hz vibration arrives aliased; that is why BANSHEE now sends on-off keying (vibrate or silence) and the receiver measures energy, which survives aliasing.
+
 ## Architecture
 
 ```
