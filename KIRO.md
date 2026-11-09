@@ -2,7 +2,7 @@
 
 > Write-up on how Kiro was used to build BANSHEE — Kiroween 2026, Resurrection category.
 
-BANSHEE is a two-repository system (`BANSHEE` — the Android app; `BANSHEE-OPS` — the cloud backend) that turns commodity Android phones into interactive seismic transceivers for disaster rescue. It resurrects 1970s acoustic modems, driving the phone's Linear Resonant Actuator (LRA) as a structure-borne seismic transmitter at 100–250 Hz, using on-off keying (OOK) at the actuator's own resonance, Barker-13 synchronization, a Manchester-coded payload and a CRC-16 check, and receiving with the MEMS accelerometer as a contact geophone.
+BANSHEE is a two-repository system (`BANSHEE` — the Android app; `BANSHEE-OPS` — the cloud backend) that turns commodity Android phones into interactive seismic transceivers for disaster rescue. It resurrects 1970s acoustic modems, driving the phone's Linear Resonant Actuator (LRA) as a structure-borne seismic transmitter at its own 150–250 Hz resonance, using on-off keying (OOK) at the actuator's own resonance, Barker-13 synchronization, a Manchester-coded payload and a CRC-16 check, and receiving with the MEMS accelerometer as a contact geophone.
 
 This document explains, honestly and specifically, how Kiro shaped that build.
 
@@ -14,7 +14,7 @@ We did not vibe-code BANSHEE. The physics came first, then the specs, then the c
 
 Before writing a line of Kotlin, we captured the full system as specs under `.kiro/specs/`:
 
-- **`banshee-core.md`** — the DSP pipeline and triage engine, written as requirements with explicit acceptance criteria. For example: *"The transmission uses OOK at the LRA resonance, framed as Barker-13 + 3 data bytes + CRC-16, payload in Manchester"*, *"The Barker-13 preamble is detected with normalized correlation ≥ 0.65"*, *"The complete triage packet fits in 3 bytes"*. Each requirement maps to a user story grounded in the real scenario (a victim buried under concrete with no network).
+- **`banshee-core.md`** — the DSP pipeline and triage engine, written as requirements with explicit acceptance criteria. For example: *"The transmission uses OOK at the LRA resonance: 200 ms vibrate/silence plus a 50 ms guard per symbol"*, *"The triage packet fits in 3 bytes, followed by CRC-16/CCITT-FALSE, in Manchester (93-symbol frame, 23.25 s)"*, *"The Barker-13 detector finds the start of the frame with Pearson ≥ 0.6 on the energy envelope"*. Each requirement maps to a user story grounded in the real scenario (a victim buried under concrete with no network).
 - **`banshee-ops-backend.md`** (in the BANSHEE-OPS repo) — the USGS monitoring agent, geographic intersection, and FCM dispatch, with acceptance criteria like *"FCM uses a data message (not a notification) with priority high to wake the app in Doze mode"*.
 
 The spec approach mattered most because BANSHEE is physics-constrained. A normal app can tolerate a vague requirement; here, "use the speaker" versus "use the LRA" is the difference between a working system and one that loses 99.9% of its energy at the air-concrete boundary. Writing acceptance criteria forced those physical decisions to be explicit and testable *before* implementation, so the code never drifted toward the easy-but-wrong path.
@@ -56,7 +56,7 @@ An early version of the guardrail hook used a `PreToolUse` trigger matching the 
 
 ## Kiro Crew — the autonomous cloud agent
 
-BANSHEE-OPS is, conceptually, a Kiro Crew agent: an autonomous cloud microservice whose only job is to watch the planet and pre-emptively wake users in a disaster zone. It polls the USGS GeoJSON feed (with GDACS as a second source), computes the geographic intersection of a quake with the registered user base, and fires a high-priority, data-only FCM message that bypasses Doze mode to wake the victim's phone before the cellular network collapses.
+BANSHEE-OPS is, conceptually, a Kiro Crew agent: an autonomous cloud microservice whose only job is to watch the planet and pre-emptively wake users in a disaster zone. It polls the USGS GeoJSON feeds every minute (GDACS as a second source is planned, not built yet), computes the geographic intersection of a quake with the registered user base, and fires a high-priority, data-only FCM message that bypasses Doze mode to wake the victim's phone before the cellular network collapses.
 
 We used Kiro to design and implement this agent end to end: the scheduled poller, the `@turf/turf` geographic intersection with a magnitude-scaled impact radius, the batched FCM dispatch with per-device error isolation, and the device registry. It runs in production on Cloud Functions (Node 22), verified with live logs.
 
