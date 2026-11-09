@@ -4,6 +4,7 @@ import com.banshee.android.core.acoustic.SeismicFrame
 import com.banshee.android.core.seismic.FrameDecode
 import com.banshee.android.core.seismic.OokFrameReceiver
 import com.banshee.android.core.seismic.PipelineSimulator
+import com.banshee.android.core.seismic.PlateMaterial
 import com.banshee.android.core.seismic.SeismicChannelSimulator
 import com.banshee.android.core.triage.TriagePriority
 import com.banshee.android.core.triage.TriageResult
@@ -18,9 +19,10 @@ import kotlin.random.Random
  * Verificacion en JVM del pipeline OOK completo (trama -> canal -> receptor).
  * El receptor es el mismo OokFrameReceiver que corre en el telefono.
  *
- * El SNR en la fuente y la resonancia del LRA son PARAMETROS barridos, no
- * datos medidos: el resultado se lee como "si la fuente tiene X dB, se llega
- * a Y m". Los valores reales salen de la prueba fisica.
+ * El barrido usa valores con fuente (fuerza del LRA en N, ruido en µg/√Hz,
+ * material de la placa) y separa el GROSOR de la losa (cambia la rigidez) de la
+ * DISTANCIA HORIZONTAL sobre ella (dispersion geometrica + material). Sigue siendo
+ * un modelo: la prueba fisica con 2 telefonos manda.
  */
 class PipelineSweepTest {
 
@@ -34,10 +36,66 @@ class PipelineSweepTest {
     private val sim = PipelineSimulator()
     private val trials = 5
 
+    private class Surface(val label: String, val plate: PlateMaterial, val thicknessM: Double, val meshOptions: List<Boolean>)
+    private class Source(val label: String, val forceN: Double, val noiseUg: Double)
+
+    // Grosor de la madera: escenario (tabla comercial de 3/4" = 19 mm), sin fuente:
+    // poner el grosor de la tabla real de la prueba. Losas: 10/15/20 cm.
+    private val surfaces = listOf(
+        Surface("madera 19mm", PlateMaterial.WOOD, 0.019, listOf(false)),
+        Surface("losa 10cm", PlateMaterial.CONCRETE, 0.10, listOf(false, true)),
+        Surface("losa 15cm", PlateMaterial.CONCRETE, 0.15, listOf(false, true)),
+        Surface("losa 20cm", PlateMaterial.CONCRETE, 0.20, listOf(false, true))
+    )
+
+    // Tipico: 1.0 N (Boreas, extremo bajo) y 150 µg/√Hz (ST LIS3DSH).
+    // Mejor: 1.7 N (Boreas, extremo alto) y 60 µg/√Hz (ST LSM6DSV, gama alta).
+    private val sources = listOf(
+        Source("tipico(1.0N,150ug)", 1.0, 150.0),
+        Source("mejor(1.7N,60ug)", 1.7, 60.0)
+    )
+
+    private val distances = listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
+
+    /**
+     * La fisica del canal reproduce los numeros calculados a mano en
+     * investigacion-vibracion.md §2-§3 (concreto 15 cm, 175 Hz).
+     */
+    @Test
+    fun channelPhysicsMatchesHandCalculation() {
+        val c = PlateMaterial.CONCRETE
+        val k = SeismicChannelSimulator.bendingWavenumber(c, 0.15, 175.0)
+        assertEquals("k_B (rad/m)", 2.76, k, 0.01)
+        assertEquals("Y_inf (m/(N*s))", 2.40e-6, SeismicChannelSimulator.pointMobility(c, 0.15), 0.01e-6)
+
+        val ch = SeismicChannelSimulator(horizontalDistanceMeters = 0.0, slabThicknessMeters = 0.15)
+        assertEquals("a0 por 1 N (m/s^2)", 2.64e-3, ch.sourceAccelerationMs2, 0.01e-3)
+        assertEquals("SNR en contacto, 1 N y 150 ug/rtHz", -17.9, ch.contactSnrDb, 0.1)
+        assertEquals("sin perdida en r = 0", 0.0, ch.attenuationDb, 0.0)
+
+        // Dispersion geometrica: -6.4 dB a 1 m, -3 dB por cada duplicacion
+        assertEquals(6.36, SeismicChannelSimulator.geometricLossDb(k, 1.0), 0.02)
+        assertEquals(3.01, SeismicChannelSimulator.geometricLossDb(k, 4.0) -
+            SeismicChannelSimulator.geometricLossDb(k, 2.0), 0.01)
+
+        // Perdida por material: 0.01-0.12 dB/m con eta = 0.002-0.02
+        for ((eta, dbPerM) in listOf(0.002 to 0.012, 0.02 to 0.12)) {
+            val one = SeismicChannelSimulator(horizontalDistanceMeters = 1.0, plate = c.copy(lossFactor = eta))
+            assertEquals("eta=$eta", dbPerM, one.attenuationDb - SeismicChannelSimulator.geometricLossDb(k, 1.0), 0.002)
+        }
+
+        // La malla no suma perdida
+        assertEquals(ch.attenuationDb, SeismicChannelSimulator(hasRebarMesh = true).attenuationDb, 0.0)
+    }
+
     /** Canal limpio: el pipeline debe recuperar el paquete exacto. */
     @Test
     fun cleanChannelDecodesExactly() {
-        val r = sim.simulate(triage, rubbleDepthMeters = 1.0, sourceSnrDb = 40.0, seed = 1L)
+        // Ruido de 1 µg/√Hz: no es un sensor real, solo valida el pipeline (~+32 dB)
+        val r = sim.simulate(
+            triage, horizontalDistanceMeters = 0.0, slabThicknessMeters = 0.10,
+            noiseDensityUgPerRtHz = 1.0, seed = 1L
+        )
         assertTrue("barker", r.barkerDetected)
         assertTrue("crc", r.crcValid)
         assertTrue("exacto", r.success)
@@ -70,28 +128,40 @@ class PipelineSweepTest {
         sb.appendLine("Exito = paquete EXACTO con CRC valido, en $trials intentos por punto")
         sb.appendLine()
 
+        sb.appendLine("Distancia horizontal r sobre la placa (m): $distances. r = 0: un telefono justo encima del otro")
+        sb.appendLine("Fuerza 100 % perpendicular (cota superior, sin fuente). Malla = 0 dB (https://d-nb.info/1286979579/34)")
+        sb.appendLine()
+
         for (fr in listOf(150.0, 175.0, 200.0, 235.0)) {
-            for (src in listOf(-6.0, 0.0, 10.0, 20.0)) {
-                for (mesh in listOf(false, true)) {
-                    val line = StringBuilder()
-                    var maxDepth = 0
-                    for (depth in 1..15) {
-                        var ok = 0
-                        for (t in 0 until trials) {
-                            val r = sim.simulate(
-                                triage, rubbleDepthMeters = depth.toDouble(), hasRebarMesh = mesh,
-                                sourceSnrDb = src, lraResonanceHz = fr, seed = depth * 1000L + t
-                            )
-                            if (r.success) ok++
-                            if (r.undetectedError) undetected++
+            for (s in surfaces) {
+                for (mesh in s.meshOptions) {
+                    for (src in sources) {
+                        val line = StringBuilder()
+                        var reach: Double? = null
+                        var contactSnr = Double.NaN
+                        for ((i, r) in distances.withIndex()) {
+                            var ok = 0
+                            for (t in 0 until trials) {
+                                val rep = sim.simulate(
+                                    triage, horizontalDistanceMeters = r,
+                                    slabThicknessMeters = s.thicknessM, plate = s.plate, hasRebarMesh = mesh,
+                                    lraForceN = src.forceN, noiseDensityUgPerRtHz = src.noiseUg,
+                                    lraResonanceHz = fr, seed = i * 1000L + t
+                                )
+                                contactSnr = rep.contactSnrDb
+                                if (rep.success) ok++
+                                if (rep.undetectedError) undetected++
+                            }
+                            line.append(ok)
+                            // Alcance = ultima distancia de la racha con 100 % de exito desde r = 0
+                            if (ok == trials && (i == 0 || reach == distances[i - 1])) reach = r
                         }
-                        line.append(ok)
-                        if (ok == trials && depth == maxDepth + 1) maxDepth = depth
+                        sb.appendLine(
+                            "f_r=${fr.toInt()}Hz ${s.label} malla=${if (mesh) "si" else "no"} ${src.label} " +
+                                "SNR(r=0)=${"%.1f".format(contactSnr)}dB exitos=$line alcance 100%=" +
+                                (reach?.let { "${it}m" } ?: "ninguno")
+                        )
                     }
-                    sb.appendLine(
-                        "f_r=${fr.toInt()}Hz fuente=${src.toInt()}dB malla=${if (mesh) "si" else "no"}  " +
-                            "exitos/m [1..15]=$line  profundidad 100%=${maxDepth}m"
-                    )
                 }
             }
             sb.appendLine()

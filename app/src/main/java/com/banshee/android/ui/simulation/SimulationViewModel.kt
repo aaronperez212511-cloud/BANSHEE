@@ -45,15 +45,15 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     /**
      * Ejecuta una simulación individual con los parámetros actuales.
      */
-    fun runSimulation(depthMeters: Double, hasRebarMesh: Boolean, sourceSnrDb: Double) {
+    fun runSimulation(horizontalDistanceMeters: Double, slabThicknessMeters: Double, hasRebarMesh: Boolean) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val report = withContext(Dispatchers.Default) {
                 simulator.simulate(
                     triage = testTriage,
-                    rubbleDepthMeters = depthMeters,
-                    hasRebarMesh = hasRebarMesh,
-                    sourceSnrDb = sourceSnrDb
+                    horizontalDistanceMeters = horizontalDistanceMeters,
+                    slabThicknessMeters = slabThicknessMeters,
+                    hasRebarMesh = hasRebarMesh
                 )
             }
             _state.update { it.copy(isRunning = false, lastReport = report) }
@@ -61,17 +61,17 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     }
 
     /**
-     * Ejecuta un barrido de profundidad para generar la curva de rendimiento.
+     * Barrido de distancia horizontal en la losa (0-15 m) para la curva de rendimiento.
      */
-    fun runDepthSweep(hasRebarMesh: Boolean, sourceSnrDb: Double) {
+    fun runDistanceSweep(slabThicknessMeters: Double, hasRebarMesh: Boolean) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val reports = withContext(Dispatchers.Default) {
-                simulator.sweepDepth(
+                simulator.sweepDistance(
                     triage = testTriage,
-                    maxDepthMeters = 15,
-                    hasRebarMesh = hasRebarMesh,
-                    sourceSnrDb = sourceSnrDb
+                    distancesMeters = (0..15).map { it.toDouble() },
+                    slabThicknessMeters = slabThicknessMeters,
+                    hasRebarMesh = hasRebarMesh
                 )
             }
             _state.update { it.copy(isRunning = false, sweepReports = reports) }
