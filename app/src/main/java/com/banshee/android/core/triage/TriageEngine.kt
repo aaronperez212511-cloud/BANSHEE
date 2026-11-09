@@ -121,6 +121,9 @@ class TriageEngine @Inject constructor(
     private val hpPrevOut = DoubleArray(3)
     private val hpRc = 1.0 / (2.0 * Math.PI * TAP_HIGH_PASS_HZ)
     private var onResponseCallback: ((Boolean) -> Unit)? = null
+    // Se llama cuando los golpes no forman una respuesta valida (0 o 3+):
+    // la pregunta se repite, nunca se adivina SÍ o NO.
+    private var onRepeatCallback: (() -> Unit)? = null
 
     // Resultado de triaje acumulado
     private val triageAnswers = mutableMapOf<TriageQuestion, Boolean>()
@@ -279,6 +282,7 @@ class TriageEngine @Inject constructor(
         eventCounted = false
         awaitingResponse = false
         onResponseCallback = null
+        onRepeatCallback = onTimeout
         staLta.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
         hpLastTs = Long.MIN_VALUE  // el pasa-altos arranca limpio
         val token = ++questionToken  // temporizadores de ESTA pregunta solamente
@@ -382,10 +386,17 @@ class TriageEngine @Inject constructor(
                 val decision = ++decisionToken
                 mainHandler.postDelayed({
                     if (awaitingResponse && token == questionToken && decision == decisionToken) {
-                        val isYes = tapCount == 1
-                        Timber.i("TriageEngine: respuesta=${if (isYes) "SÍ" else "NO"} ($tapCount golpes)")
+                        val answer = decideTaps(tapCount)
+                        Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
                         tapCount = 0
-                        onResponseCallback?.invoke(isYes)
+                        if (answer == null) {
+                            // 3+ golpes no son ni SÍ ni NO: repetir la pregunta
+                            awaitingResponse = false
+                            questionToken++  // invalida los temporizadores de esta espera
+                            onRepeatCallback?.invoke()
+                        } else {
+                            onResponseCallback?.invoke(answer)
+                        }
                     }
                 }, DOUBLE_TAP_WINDOW_MS)
             }
@@ -483,6 +494,7 @@ class TriageEngine @Inject constructor(
         awaitingResponse = false
         tapCount = 0
         onResponseCallback = null
+        onRepeatCallback = null
         _triageState.value = TriageState.Idle
         _currentQuestion.value = null
         tts?.stop()
@@ -491,6 +503,17 @@ class TriageEngine @Inject constructor(
     }
 
     companion object {
+        /**
+         * Convierte el numero de golpes en respuesta. Solo 1 (SÍ) y 2 (NO) son
+         * respuestas; cualquier otro conteo es ambiguo y devuelve null para que
+         * la pregunta se repita. Antes 3+ golpes contaban como NO: era adivinar.
+         */
+        fun decideTaps(count: Int): Boolean? = when (count) {
+            1 -> true
+            2 -> false
+            else -> null
+        }
+
         const val TAP_THRESHOLD_G      = 3.5   // g — umbral para contar golpe (ajustable en campo)
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
