@@ -19,7 +19,8 @@ import kotlin.random.Random
  *   - El LRA vibra en el plano del telefono (eje X); la gravedad esta en Z.
  *
  * Canal:
- *   1. ATENUACION: coeficiente alpha(f) = f/100 dB/m, +6 dB con malla de acero.
+ *   1. ATENUACION: coeficiente alpha(f) = f/100 dB/m. La malla de acero no suma
+ *      perdida (sin fuente para hacerlo; ver attenuationDb).
  *      Son coeficientes de MODELO pendientes de calibrar con la prueba fisica
  *      (madera -> concreto -> concreto con malla). No son datos medidos.
  *   2. MULTITRAYECTO: 8 ecos retrasados 1-20 muestras con ganancia decreciente.
@@ -49,9 +50,10 @@ class SeismicChannelSimulator(
 
     val attenuationDb: Double
         get() {
-            var db = (lraResonanceHz / 100.0) * rubbleDepthMeters
-            if (hasRebarMesh) db += 6.0  // dispersion en interfaces acero-concreto
-            return db
+            // Malla de acero: 0 dB extra. Fuente: tesis (https://d-nb.info/1286979579/34),
+            // la varilla REDUCE el amortiguamiento del concreto sin grietas y no se
+            // hallo relacion con la cuantia. Los +6 dB anteriores no tenian fuente.
+            return (lraResonanceHz / 100.0) * rubbleDepthMeters
         }
 
     /** SNR por muestra que llega al receptor por el camino directo. */
