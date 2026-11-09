@@ -13,16 +13,17 @@ BANSHEE transforma smartphones Android comerciales en **transcetores sísmicos i
 - **App Android (Kotlin + Jetpack Compose)** — APK única con modo Baliza (víctima) y modo Rescatista
 - **Backend GCP/Firebase** — Cloud Functions en TypeScript, Firestore, FCM
 - **applicationId:** `com.banshee.android`
-- **minSdk:** 26 (Android 8.0) — requerido por `VibrationEffect.createWaveform()`
+- **minSdk:** 26 (Android 8.0) — requerido por `VibrationEffect` (el transmisor usa `createOneShot` por símbolo; `createWaveform` se ignora en chips sin control de amplitud)
 
 ## Principios de diseño del DSP
 
 1. **LRA como bocina sísmica** — el actuador resonante lineal (150–250 Hz) inyecta energía mecánica directamente en la estructura, evitando la pérdida de impedancia aérea del 99.9%
 2. **OOK sobre la resonancia del LRA** — cada símbolo es "vibra" o "silencio" (200 ms + 50 ms de guarda). El payload va en **Manchester** (1 = vibra+silencio, 0 = silencio+vibra) para que los datos nunca imiten al preámbulo. El LRA no puede barrer frecuencia con la API de Android en hardware común, así que NO se usa chirp/CSS
 3. **Código Barker-13** — preámbulo de sincronización con autocorrelación óptima, distinguible como "aguja en un pajar" sísmico
-4. **Acelerómetro MEMS como geófono** — presionado contra la estructura, actúa como sismógrafo de contacto aislado del ruido aéreo. Muestrea a ~200 Hz (Nyquist 100 Hz): la resonancia del LRA llega aliasada, por eso se demodula por ENERGÍA
-5. **Detector de energía + CRC-16** — sincronía por Pearson con Barker-13, umbral medido en el propio preámbulo, y CRC-16 que descarta cualquier paquete mal leído
-6. **Un solo formato de trama** (`SeismicFrame`) y un solo receptor (`OokFrameReceiver`) para app y simulador: el simulador valida el mismo código que corre en el teléfono
+4. **Acelerómetro MEMS como geófono** — presionado contra la estructura, actúa como sismógrafo de contacto aislado del ruido aéreo. Muestrea a ~200 Hz (Nyquist 100 Hz): la resonancia del LRA llega aliasada, por eso se demodula por ENERGÍA. Límite conocido: si la resonancia está a ~5 Hz de 200 Hz, el alias cae cerca de 0 Hz y el pasa-altos lo quita; hay que medir la resonancia de cada teléfono (`LRA: resonancia=` en Logcat)
+5. **Detector de energía + CRC-16** — sincronía por Pearson (≥ 0.6) con la envolvente de Barker-13; pesos por eje medidos en el propio preámbulo; cada bit Manchester se decide comparando la energía de sus dos mitades (sin umbral global); CRC-16/CCITT-FALSE descarta cualquier paquete mal leído
+6. **Trama:** Barker-13 (13 slots) + 3 bytes + CRC-16 en Manchester (80 slots) = 93 slots × 250 ms = 23.25 s; la baliza repite cada 30 s
+7. **Un solo formato de trama** (`SeismicFrame`) y un solo receptor (`OokFrameReceiver`) para app y simulador: el simulador valida el mismo código que corre en el teléfono
 
 ## Árbol de triaje (modo víctima)
 
