@@ -28,7 +28,9 @@ class PipelineSimulator {
         plate: PlateMaterial = PlateMaterial.CONCRETE,
         hasRebarMesh: Boolean = false,
         crackLossDb: Double = 0.0,
-        sourceSnrDb: Double = -6.0,
+        lraForceN: Double = SeismicChannelSimulator.DEFAULT_LRA_FORCE_N,
+        perpendicularForceFraction: Double = 1.0,
+        noiseDensityUgPerRtHz: Double = SeismicChannelSimulator.DEFAULT_NOISE_DENSITY_UG,
         lraResonanceHz: Double = SeismicChannelSimulator.DEFAULT_LRA_RESONANCE_HZ,
         seed: Long = 42L
     ): PipelineReport {
@@ -42,7 +44,9 @@ class PipelineSimulator {
             plate = plate,
             hasRebarMesh = hasRebarMesh,
             crackLossDb = crackLossDb,
-            sourceSnrDb = sourceSnrDb,
+            lraForceN = lraForceN,
+            perpendicularForceFraction = perpendicularForceFraction,
+            noiseDensityUgPerRtHz = noiseDensityUgPerRtHz,
             lraResonanceHz = lraResonanceHz,
             seed = seed
         )
@@ -74,7 +78,9 @@ class PipelineSimulator {
             undetectedError = acceptedData != null && !success,
             attenuationDb = rec.attenuationDb,
             snrDb = rec.receivedSnrDb,
-            sourceSnrDb = sourceSnrDb,
+            contactSnrDb = channel.contactSnrDb,
+            lraForceN = lraForceN,
+            noiseDensityUgPerRtHz = noiseDensityUgPerRtHz,
             lraResonanceHz = lraResonanceHz,
             horizontalDistanceMeters = horizontalDistanceMeters,
             slabThicknessMeters = slabThicknessMeters,
@@ -91,7 +97,8 @@ class PipelineSimulator {
         slabThicknessMeters: Double = 0.15,
         plate: PlateMaterial = PlateMaterial.CONCRETE,
         hasRebarMesh: Boolean = false,
-        sourceSnrDb: Double = -6.0,
+        lraForceN: Double = SeismicChannelSimulator.DEFAULT_LRA_FORCE_N,
+        noiseDensityUgPerRtHz: Double = SeismicChannelSimulator.DEFAULT_NOISE_DENSITY_UG,
         lraResonanceHz: Double = SeismicChannelSimulator.DEFAULT_LRA_RESONANCE_HZ
     ): List<PipelineReport> = distancesMeters.mapIndexed { i, r ->
         simulate(
@@ -100,7 +107,8 @@ class PipelineSimulator {
             slabThicknessMeters = slabThicknessMeters,
             plate = plate,
             hasRebarMesh = hasRebarMesh,
-            sourceSnrDb = sourceSnrDb,
+            lraForceN = lraForceN,
+            noiseDensityUgPerRtHz = noiseDensityUgPerRtHz,
             lraResonanceHz = lraResonanceHz,
             seed = (i + 1).toLong() * 7
         )
@@ -110,7 +118,8 @@ class PipelineSimulator {
 /**
  * Reporte de una simulacion del pipeline.
  *
- * @property snrDb           SNR por muestra que llega al receptor (fuente - atenuacion)
+ * @property snrDb           SNR por muestra que llega al receptor (contacto - atenuacion)
+ * @property contactSnrDb    SNR por muestra en r = 0, calculado de fuerza, losa y ruido
  * @property horizontalDistanceMeters Distancia sobre la losa entre LRA y receptor (m)
  * @property slabThicknessMeters      Grosor de la losa o tabla (m)
  * @property crcValid        El receptor acepto una trama (CRC-16 correcto)
@@ -125,7 +134,9 @@ data class PipelineReport(
     val undetectedError: Boolean,
     val attenuationDb: Double,
     val snrDb: Double,
-    val sourceSnrDb: Double,
+    val contactSnrDb: Double,
+    val lraForceN: Double,
+    val noiseDensityUgPerRtHz: Double,
     val lraResonanceHz: Double,
     val horizontalDistanceMeters: Double,
     val slabThicknessMeters: Double,

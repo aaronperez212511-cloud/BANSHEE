@@ -88,8 +88,15 @@ data class PlateMaterial(
  *      Ver [attenuationDb].
  *   2. MULTITRAYECTO: [echoCount] ecos de 1-20 muestras con ganancia 0.6/k.
  *      Sin fuente: medir en telefono (tiempo de caida tras el ultimo "1").
- *   3. RUIDO: piso ABSOLUTO por eje. [sourceSnrDb] es el SNR por muestra en
- *      contacto directo (r = 0); a mayor distancia la senal baja y el ruido no.
+ *   3. RUIDO: piso ABSOLUTO por eje, en unidades del sensor: densidad
+ *      [noiseDensityUgPerRtHz] (µg/√Hz) por la raiz del ancho de banda (fs/2).
+ *      No depende de la distancia.
+ *
+ * Fuente en unidades fisicas (m/s^2, como SensorEvent.values):
+ *   a0 = omega * F * Y_inf, con F = [lraForceN] * [perpendicularForceFraction] y
+ *   Y_inf = 1/(8*sqrt(D*m'')) la movilidad de punto de una placa infinita
+ *   (Cremer/Heckl). Es la aceleracion de la losa justo bajo el LRA, no la del
+ *   chasis del telefono (que es ~1 g; en concreto quedan 0.15-0.6 mg por newton).
  */
 class SeismicChannelSimulator(
     private val horizontalDistanceMeters: Double = 0.0,
@@ -98,7 +105,26 @@ class SeismicChannelSimulator(
     private val hasRebarMesh: Boolean = false,
     /** Perdida extra por grietas o uniones (dB). Escenario, sin fuente: medir en telefono. */
     private val crackLossDb: Double = 0.0,
-    private val sourceSnrDb: Double = -6.0,
+    /**
+     * Fuerza del LRA (N, amplitud). 1.0-1.7 N = 1-1.7 g medidos sobre una masa de
+     * prueba de 100 g (https://pages.boreas.ca/blog/piezo-haptics/boreas-technologies-piezo-driver-ic-vs-linear-resonant-actuator-lra-haptic-technologies-showdown-part-2,
+     * https://www.precisionmicrodrives.com/using-normalised-vibration-amplitudes).
+     * Sin fuente si el dato es pico o RMS: se toma como pico (si es RMS la senal real es 3 dB mayor).
+     */
+    private val lraForceN: Double = DEFAULT_LRA_FORCE_N,
+    /**
+     * Fraccion de la fuerza perpendicular a la losa (0-1). El LRA vibra en el plano
+     * del telefono. Sin fuente: medir en telefono (acostado vs de canto).
+     * 1.0 = cota superior (mejor caso).
+     */
+    private val perpendicularForceFraction: Double = 1.0,
+    /**
+     * Densidad de ruido del acelerometro (µg/√Hz). 150 = ST LIS3DSH
+     * (https://community.st.com/mems-sensors-48/lis3dsh-equivalent-model-and-noise-spectral-density-49614);
+     * 60 = ST LSM6DSV (https://st.com/content/dam/ces23/pdf/new-imu-presentation-ces-2023.pdf).
+     * MiraMEMS del NOTE 60: sin fuente, medir en telefono (60 s quieto, sigma por eje).
+     */
+    private val noiseDensityUgPerRtHz: Double = DEFAULT_NOISE_DENSITY_UG,
     private val lraResonanceHz: Double = DEFAULT_LRA_RESONANCE_HZ,
     private val sampleRate: Double = SeismicReceiver.SAMPLE_RATE,
     private val echoCount: Int = 8,
@@ -111,7 +137,19 @@ class SeismicChannelSimulator(
         // registra en el log del transmisor (Vibrator.getResonantFrequency).
         const val DEFAULT_LRA_RESONANCE_HZ = 175.0
         const val GRAVITY = 9.81
-        private const val SOURCE_AMPLITUDE = 1.0
+
+        // Extremo bajo de 1.0-1.7 N (ver lraForceN)
+        const val DEFAULT_LRA_FORCE_N = 1.0
+
+        // ST LIS3DSH, 150 µg/√Hz (ver noiseDensityUgPerRtHz)
+        const val DEFAULT_NOISE_DENSITY_UG = 150.0
+
+        /**
+         * Movilidad de punto de placa infinita Y = 1/(8*sqrt(D*m'')) en m/(N*s).
+         * Calculo (Cremer/Heckl). Concreto 15 cm: 2.4e-6.
+         */
+        fun pointMobility(plate: PlateMaterial, thicknessM: Double): Double =
+            1.0 / (8.0 * sqrt(bendingStiffness(plate, thicknessM) * plate.densityKgM3 * thicknessM))
 
         // 20*log10(e)/4: una onda de flexion con perdida eta pierde
         // exp(-eta*k_B*r/4) de amplitud. Calculo: 8.686/4 = 2.17 dB.
@@ -167,8 +205,23 @@ class SeismicChannelSimulator(
             BENDING_LOSS_DB_PER_ETA_K_M * plate.lossFactor * bendingWavenumber * horizontalDistanceMeters +
             crackLossDb
 
+    /**
+     * Amplitud de aceleracion de la losa justo bajo el LRA (m/s^2): omega*F*Y_inf.
+     * Concreto 15 cm, 175 Hz, 1 N: 2.64e-3 m/s^2 (269 µg).
+     */
+    val sourceAccelerationMs2: Double =
+        2.0 * PI * lraResonanceHz * lraForceN * perpendicularForceFraction *
+            pointMobility(plate, slabThicknessMeters)
+
+    /** Desviacion del ruido por muestra y por eje (m/s^2) = densidad * sqrt(fs/2). */
+    val noiseSigmaMs2: Double = noiseDensityUgPerRtHz * 1e-6 * GRAVITY * sqrt(sampleRate / 2.0)
+
+    /** SNR por muestra en r = 0 (justo encima del LRA): (a0^2/2) / sigma^2. */
+    val contactSnrDb: Double =
+        10.0 * log10(sourceAccelerationMs2 * sourceAccelerationMs2 / 2.0 / (noiseSigmaMs2 * noiseSigmaMs2))
+
     /** SNR por muestra que llega al receptor por el camino directo. */
-    val receivedSnrDb: Double get() = sourceSnrDb - attenuationDb
+    val receivedSnrDb: Double get() = contactSnrDb - attenuationDb
 
     /**
      * Genera la grabacion del acelerometro para una trama.
@@ -191,7 +244,7 @@ class SeismicChannelSimulator(
             if (slot >= symbols.size || symbols[slot] != 1) return@DoubleArray 0.0
             val local = rel - slot * SeismicFrame.SLOT_MS
             if (local >= SeismicFrame.SYMBOL_ON_MS) return@DoubleArray 0.0
-            SOURCE_AMPLITUDE * sin(2 * PI * lraResonanceHz * (tMs / 1000.0) + phase)
+            sourceAccelerationMs2 * sin(2 * PI * lraResonanceHz * (tMs / 1000.0) + phase)
         }
 
         // 2. Atenuacion
@@ -206,9 +259,8 @@ class SeismicChannelSimulator(
             for (i in 0 until n - delay) received[i + delay] += attenuated[i] * g
         }
 
-        // 4. Ruido absoluto por eje, referido a la potencia en la fuente
-        val sourcePower = SOURCE_AMPLITUDE * SOURCE_AMPLITUDE / 2.0
-        val sigma = sqrt(sourcePower / 10.0.pow(sourceSnrDb / 10.0))
+        // 4. Ruido absoluto por eje, en m/s^2
+        val sigma = noiseSigmaMs2
 
         val dtNs = (1e9 / sampleRate).toLong()
         return ChannelRecording(

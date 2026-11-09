@@ -35,7 +35,11 @@ class PipelineSweepTest {
     /** Canal limpio: el pipeline debe recuperar el paquete exacto. */
     @Test
     fun cleanChannelDecodesExactly() {
-        val r = sim.simulate(triage, horizontalDistanceMeters = 0.0, sourceSnrDb = 40.0, seed = 1L)
+        // Ruido de 1 µg/√Hz: no es un sensor real, solo valida el pipeline (~+32 dB)
+        val r = sim.simulate(
+            triage, horizontalDistanceMeters = 0.0, slabThicknessMeters = 0.10,
+            noiseDensityUgPerRtHz = 1.0, seed = 1L
+        )
         assertTrue("barker", r.barkerDetected)
         assertTrue("crc", r.crcValid)
         assertTrue("exacto", r.success)
@@ -69,7 +73,7 @@ class PipelineSweepTest {
         sb.appendLine()
 
         for (fr in listOf(150.0, 175.0, 200.0, 235.0)) {
-            for (src in listOf(-6.0, 0.0, 10.0, 20.0)) {
+            for (src in listOf(60.0, 150.0)) {
                 for (mesh in listOf(false, true)) {
                     val line = StringBuilder()
                     var maxDepth = 0
@@ -78,7 +82,7 @@ class PipelineSweepTest {
                         for (t in 0 until trials) {
                             val r = sim.simulate(
                                 triage, horizontalDistanceMeters = depth.toDouble(), hasRebarMesh = mesh,
-                                sourceSnrDb = src, lraResonanceHz = fr, seed = depth * 1000L + t
+                                noiseDensityUgPerRtHz = src, lraResonanceHz = fr, seed = depth * 1000L + t
                             )
                             if (r.success) ok++
                             if (r.undetectedError) undetected++
@@ -87,7 +91,7 @@ class PipelineSweepTest {
                         if (ok == trials && depth == maxDepth + 1) maxDepth = depth
                     }
                     sb.appendLine(
-                        "f_r=${fr.toInt()}Hz fuente=${src.toInt()}dB malla=${if (mesh) "si" else "no"}  " +
+                        "f_r=${fr.toInt()}Hz ruido=${src.toInt()}ug/rtHz malla=${if (mesh) "si" else "no"}  " +
                             "exitos/m [1..15]=$line  profundidad 100%=${maxDepth}m"
                     )
                 }

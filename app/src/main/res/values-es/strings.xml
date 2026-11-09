@@ -57,7 +57,7 @@
     <!-- Simulation -->
     <string name="simulation_mode_title">SIMULACIÓN DSP</string>
     <string name="simulation_distance_label">Distancia horizontal en la losa: %d m</string>
-    <string name="simulation_noise_label">SNR en la fuente (contacto): %d dB</string>
+    <string name="simulation_thickness_label">Grosor de la losa de concreto: %d cm</string>
     <string name="simulation_rebar_mesh">Malla de acero (varilla)</string>
     <string name="simulation_button_run">Simular</string>
     <string name="simulation_button_sweep">Barrido</string>

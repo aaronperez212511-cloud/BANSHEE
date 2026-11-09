@@ -57,7 +57,7 @@
     <!-- Simulation -->
     <string name="simulation_mode_title">DSP SIMULATION</string>
     <string name="simulation_distance_label">Horizontal distance on the slab: %d m</string>
-    <string name="simulation_noise_label">SNR at source (contact): %d dB</string>
+    <string name="simulation_thickness_label">Concrete slab thickness: %d cm</string>
     <string name="simulation_rebar_mesh">Steel rebar mesh</string>
     <string name="simulation_button_run">Simulate</string>
     <string name="simulation_button_sweep">Sweep</string>

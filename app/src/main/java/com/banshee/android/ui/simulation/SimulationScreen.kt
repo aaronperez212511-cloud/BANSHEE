@@ -51,7 +51,7 @@ fun SimulationScreen(
 
     var distanceMeters by remember { mutableFloatStateOf(0f) }
     var hasRebarMesh by remember { mutableStateOf(false) }
-    var noiseSnrDb by remember { mutableFloatStateOf(-6f) }
+    var thicknessCm by remember { mutableFloatStateOf(15f) }
 
     // Micro-animación de entrada sobria del encabezado técnico
     var visible by remember { mutableStateOf(false) }
@@ -109,11 +109,12 @@ fun SimulationScreen(
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 
-            Text(stringResource(R.string.simulation_noise_label, noiseSnrDb.toInt()), fontSize = 13.sp)
+            Text(stringResource(R.string.simulation_thickness_label, thicknessCm.toInt()), fontSize = 13.sp)
             Slider(
-                value = noiseSnrDb,
-                onValueChange = { noiseSnrDb = it },
-                valueRange = -15f..30f,
+                value = thicknessCm,
+                onValueChange = { thicknessCm = it },
+                valueRange = 10f..20f,
+                steps = 1,
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 
@@ -132,7 +133,7 @@ fun SimulationScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(BansheeSpacing.sm)) {
             PrimaryButton(
                 text = stringResource(R.string.simulation_button_run),
-                onClick = { viewModel.runSimulation(distanceMeters.toDouble(), hasRebarMesh, noiseSnrDb.toDouble()) },
+                onClick = { viewModel.runSimulation(distanceMeters.toDouble(), thicknessCm / 100.0, hasRebarMesh) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Play,
                 containerColor = BansheeGreen,
@@ -140,7 +141,7 @@ fun SimulationScreen(
             )
             SecondaryButton(
                 text = stringResource(R.string.simulation_button_sweep),
-                onClick = { viewModel.runDistanceSweep(hasRebarMesh, noiseSnrDb.toDouble()) },
+                onClick = { viewModel.runDistanceSweep(thicknessCm / 100.0, hasRebarMesh) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Chart,
                 contentColor = BansheeGreen,
