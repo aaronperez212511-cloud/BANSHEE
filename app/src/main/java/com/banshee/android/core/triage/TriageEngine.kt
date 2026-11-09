@@ -114,6 +114,9 @@ class TriageEngine @Inject constructor(
     private var tapCount = 0
     private var lastTapTime = 0L
     private var eventCounted = false  // el evento STA/LTA actual ya conto su golpe
+    // Hasta este instante (ms) el acelerometro mide la vibracion de confirmacion
+    // del propio telefono, no a la victima: esas muestras no entran al detector.
+    private var feedbackUntilMs = 0L
 
     // Pasa-altos de 1 polo por eje para el detector de golpes
     private var hpLastTs = Long.MIN_VALUE
@@ -353,6 +356,11 @@ class TriageEngine @Inject constructor(
         }
         val dynamic = sqrt(sumSq)
 
+        // La vibracion de confirmacion sacude el mismo acelerometro: contarla
+        // como golpe convertia un SÍ en NO. El pasa-altos ya se actualizo arriba
+        // (su estado sigue al dia); el STA/LTA no recibe esas muestras.
+        if (System.currentTimeMillis() < feedbackUntilMs) return
+
         val sample = staLta.process(dynamic)
 
         // DIAGNÓSTICO TEMPORAL: observar la señal real del acelerómetro en campo
@@ -409,6 +417,8 @@ class TriageEngine @Inject constructor(
      */
     private fun confirmTapFeedback() {
         if (vibrator.hasVibrator()) {
+            // Ventana ciega del detector: la vibracion mas el decaimiento del LRA
+            feedbackUntilMs = System.currentTimeMillis() + TAP_FEEDBACK_MS + FEEDBACK_SETTLE_MS
             vibrator.vibrate(
                 VibrationEffect.createOneShot(TAP_FEEDBACK_MS, VibrationEffect.DEFAULT_AMPLITUDE)
             )
@@ -519,6 +529,7 @@ class TriageEngine @Inject constructor(
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
         const val TAP_TIMEOUT_MS       = 10_000L // 10s sin golpes → repite la pregunta (nunca asume)
         const val TAP_FEEDBACK_MS      = 60L    // Vibración corta de confirmación por golpe
+        const val FEEDBACK_SETTLE_MS   = 100L   // Decaimiento del LRA tras la confirmación
         const val TAP_MIN_DYNAMIC_G    = 2.0    // Piso absoluto del pico de un golpe, en m/s^2 (SensorEvent)
         // Quita gravedad, offset del sensor y movimiento de la mano. Un golpe es
         // un impulso de pocos ms (energia hasta ~100 Hz); levantar o girar el
