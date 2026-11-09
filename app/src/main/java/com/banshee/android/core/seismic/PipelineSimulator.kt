@@ -10,7 +10,8 @@ import kotlin.math.abs
  *
  *   [TriageResult] -> SeismicFrame (Barker-13 + datos + CRC-16, OOK)
  *                 -> SeismicChannelSimulator (LRA a su resonancia, aliasing,
- *                    atenuacion, multitrayecto, ruido absoluto)
+ *                    placa: dispersion geometrica y perdida por material,
+ *                    multitrayecto, ruido absoluto)
  *                 -> OokFrameReceiver (EL MISMO codigo que corre en el telefono)
  *                 -> [TriageResult decodificado, solo si el CRC es valido]
  *
@@ -22,8 +23,11 @@ class PipelineSimulator {
 
     fun simulate(
         triage: TriageResult,
-        rubbleDepthMeters: Double = 5.0,
+        horizontalDistanceMeters: Double = 0.0,
+        slabThicknessMeters: Double = 0.15,
+        plate: PlateMaterial = PlateMaterial.CONCRETE,
         hasRebarMesh: Boolean = false,
+        crackLossDb: Double = 0.0,
         sourceSnrDb: Double = -6.0,
         lraResonanceHz: Double = SeismicChannelSimulator.DEFAULT_LRA_RESONANCE_HZ,
         seed: Long = 42L
@@ -33,8 +37,11 @@ class PipelineSimulator {
         val txBits = SeismicFrame.payloadBits(data)
 
         val channel = SeismicChannelSimulator(
-            rubbleDepthMeters = rubbleDepthMeters,
+            horizontalDistanceMeters = horizontalDistanceMeters,
+            slabThicknessMeters = slabThicknessMeters,
+            plate = plate,
             hasRebarMesh = hasRebarMesh,
+            crackLossDb = crackLossDb,
             sourceSnrDb = sourceSnrDb,
             lraResonanceHz = lraResonanceHz,
             seed = seed
@@ -69,27 +76,33 @@ class PipelineSimulator {
             snrDb = rec.receivedSnrDb,
             sourceSnrDb = sourceSnrDb,
             lraResonanceHz = lraResonanceHz,
-            rubbleDepthMeters = rubbleDepthMeters,
+            horizontalDistanceMeters = horizontalDistanceMeters,
+            slabThicknessMeters = slabThicknessMeters,
+            plateName = plate.name,
             hasRebarMesh = hasRebarMesh,
             bitErrorRate = ber
         )
     }
 
-    /** Barrido de profundidad 1..maxDepthMeters con el mismo SNR en la fuente. */
-    fun sweepDepth(
+    /** Barrido de distancia horizontal en la losa, con todo lo demas fijo. */
+    fun sweepDistance(
         triage: TriageResult,
-        maxDepthMeters: Int = 15,
+        distancesMeters: List<Double>,
+        slabThicknessMeters: Double = 0.15,
+        plate: PlateMaterial = PlateMaterial.CONCRETE,
         hasRebarMesh: Boolean = false,
         sourceSnrDb: Double = -6.0,
         lraResonanceHz: Double = SeismicChannelSimulator.DEFAULT_LRA_RESONANCE_HZ
-    ): List<PipelineReport> = (1..maxDepthMeters).map { depth ->
+    ): List<PipelineReport> = distancesMeters.mapIndexed { i, r ->
         simulate(
             triage = triage,
-            rubbleDepthMeters = depth.toDouble(),
+            horizontalDistanceMeters = r,
+            slabThicknessMeters = slabThicknessMeters,
+            plate = plate,
             hasRebarMesh = hasRebarMesh,
             sourceSnrDb = sourceSnrDb,
             lraResonanceHz = lraResonanceHz,
-            seed = depth.toLong() * 7
+            seed = (i + 1).toLong() * 7
         )
     }
 }
@@ -98,6 +111,8 @@ class PipelineSimulator {
  * Reporte de una simulacion del pipeline.
  *
  * @property snrDb           SNR por muestra que llega al receptor (fuente - atenuacion)
+ * @property horizontalDistanceMeters Distancia sobre la losa entre LRA y receptor (m)
+ * @property slabThicknessMeters      Grosor de la losa o tabla (m)
  * @property crcValid        El receptor acepto una trama (CRC-16 correcto)
  * @property undetectedError Se acepto una trama distinta a la enviada (debe ser false)
  */
@@ -112,7 +127,9 @@ data class PipelineReport(
     val snrDb: Double,
     val sourceSnrDb: Double,
     val lraResonanceHz: Double,
-    val rubbleDepthMeters: Double,
+    val horizontalDistanceMeters: Double,
+    val slabThicknessMeters: Double,
+    val plateName: String,
     val hasRebarMesh: Boolean,
     val bitErrorRate: Double
 )

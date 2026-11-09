@@ -45,13 +45,13 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     /**
      * Ejecuta una simulación individual con los parámetros actuales.
      */
-    fun runSimulation(depthMeters: Double, hasRebarMesh: Boolean, sourceSnrDb: Double) {
+    fun runSimulation(horizontalDistanceMeters: Double, hasRebarMesh: Boolean, sourceSnrDb: Double) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val report = withContext(Dispatchers.Default) {
                 simulator.simulate(
                     triage = testTriage,
-                    rubbleDepthMeters = depthMeters,
+                    horizontalDistanceMeters = horizontalDistanceMeters,
                     hasRebarMesh = hasRebarMesh,
                     sourceSnrDb = sourceSnrDb
                 )
@@ -61,15 +61,15 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     }
 
     /**
-     * Ejecuta un barrido de profundidad para generar la curva de rendimiento.
+     * Barrido de distancia horizontal en la losa (0-15 m) para la curva de rendimiento.
      */
-    fun runDepthSweep(hasRebarMesh: Boolean, sourceSnrDb: Double) {
+    fun runDistanceSweep(hasRebarMesh: Boolean, sourceSnrDb: Double) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val reports = withContext(Dispatchers.Default) {
-                simulator.sweepDepth(
+                simulator.sweepDistance(
                     triage = testTriage,
-                    maxDepthMeters = 15,
+                    distancesMeters = (0..15).map { it.toDouble() },
                     hasRebarMesh = hasRebarMesh,
                     sourceSnrDb = sourceSnrDb
                 )

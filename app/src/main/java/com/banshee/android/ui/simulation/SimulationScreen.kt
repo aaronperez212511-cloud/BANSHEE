@@ -35,9 +35,9 @@ import com.banshee.android.ui.theme.BansheeSpacing
  * Pantalla del modo simulación.
  *
  * Valida el pipeline DSP completo sin hardware, modelando la propagación
- * sísmica en escombros (atenuación por frecuencia, multitrayecto, ruido).
- * Demuestra visualmente si el receptor OOK + Barker-13 + CRC-16 recupera la señal
- * y a que profundidad deja de hacerlo para un SNR dado en la fuente.
+ * sísmica en una losa (dispersión geométrica, pérdida por material, multitrayecto,
+ * ruido). Demuestra visualmente si el receptor OOK + Barker-13 + CRC-16 recupera
+ * la señal y a qué distancia horizontal en la losa deja de hacerlo.
  *
  * Tono técnico: controles de canal, retícula de métricas monoespaciadas y
  * gráfica de rendimiento, para análisis de ingeniería.
@@ -49,7 +49,7 @@ fun SimulationScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    var depthMeters by remember { mutableFloatStateOf(5f) }
+    var distanceMeters by remember { mutableFloatStateOf(0f) }
     var hasRebarMesh by remember { mutableStateOf(false) }
     var noiseSnrDb by remember { mutableFloatStateOf(-6f) }
 
@@ -100,11 +100,12 @@ fun SimulationScreen(
 
         // Controles de parámetros del canal
         BansheeCard(modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.simulation_depth_label, depthMeters.toInt()), fontSize = 13.sp)
+            Text(stringResource(R.string.simulation_distance_label, distanceMeters.toInt()), fontSize = 13.sp)
             Slider(
-                value = depthMeters,
-                onValueChange = { depthMeters = it },
-                valueRange = 1f..15f,
+                value = distanceMeters,
+                onValueChange = { distanceMeters = it },
+                valueRange = 0f..15f,
+                steps = 14,
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 
@@ -131,7 +132,7 @@ fun SimulationScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(BansheeSpacing.sm)) {
             PrimaryButton(
                 text = stringResource(R.string.simulation_button_run),
-                onClick = { viewModel.runSimulation(depthMeters.toDouble(), hasRebarMesh, noiseSnrDb.toDouble()) },
+                onClick = { viewModel.runSimulation(distanceMeters.toDouble(), hasRebarMesh, noiseSnrDb.toDouble()) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Play,
                 containerColor = BansheeGreen,
@@ -139,7 +140,7 @@ fun SimulationScreen(
             )
             SecondaryButton(
                 text = stringResource(R.string.simulation_button_sweep),
-                onClick = { viewModel.runDepthSweep(hasRebarMesh, noiseSnrDb.toDouble()) },
+                onClick = { viewModel.runDistanceSweep(hasRebarMesh, noiseSnrDb.toDouble()) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Chart,
                 contentColor = BansheeGreen,
@@ -205,7 +206,7 @@ private fun SimulationResultCard(report: PipelineReport) {
         MetricRow(stringResource(R.string.simulation_metric_attenuation), "${"%.1f".format(report.attenuationDb)} dB")
         MetricRow(stringResource(R.string.simulation_metric_channel_snr), "${"%.1f".format(report.snrDb)} dB")
         MetricRow(stringResource(R.string.simulation_metric_ber), "${"%.1f".format(report.bitErrorRate * 100)}%")
-        MetricRow(stringResource(R.string.simulation_metric_depth), "${report.rubbleDepthMeters.toInt()} m" +
+        MetricRow(stringResource(R.string.simulation_metric_distance), "${report.horizontalDistanceMeters.toInt()} m" +
             if (report.hasRebarMesh) stringResource(R.string.simulation_depth_mesh_suffix) else "")
         report.decodedTriage?.let {
             MetricRow(stringResource(R.string.simulation_metric_decoded_triage), stringResource(it.priority.labelRes))

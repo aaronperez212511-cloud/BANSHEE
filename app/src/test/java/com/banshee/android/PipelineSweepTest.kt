@@ -35,7 +35,7 @@ class PipelineSweepTest {
     /** Canal limpio: el pipeline debe recuperar el paquete exacto. */
     @Test
     fun cleanChannelDecodesExactly() {
-        val r = sim.simulate(triage, rubbleDepthMeters = 1.0, sourceSnrDb = 40.0, seed = 1L)
+        val r = sim.simulate(triage, horizontalDistanceMeters = 0.0, sourceSnrDb = 40.0, seed = 1L)
         assertTrue("barker", r.barkerDetected)
         assertTrue("crc", r.crcValid)
         assertTrue("exacto", r.success)
@@ -77,7 +77,7 @@ class PipelineSweepTest {
                         var ok = 0
                         for (t in 0 until trials) {
                             val r = sim.simulate(
-                                triage, rubbleDepthMeters = depth.toDouble(), hasRebarMesh = mesh,
+                                triage, horizontalDistanceMeters = depth.toDouble(), hasRebarMesh = mesh,
                                 sourceSnrDb = src, lraResonanceHz = fr, seed = depth * 1000L + t
                             )
                             if (r.success) ok++

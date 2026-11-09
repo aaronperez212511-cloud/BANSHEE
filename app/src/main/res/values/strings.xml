@@ -56,7 +56,7 @@
 
     <!-- Simulation -->
     <string name="simulation_mode_title">DSP SIMULATION</string>
-    <string name="simulation_depth_label">Rubble depth: %d m</string>
+    <string name="simulation_distance_label">Horizontal distance on the slab: %d m</string>
     <string name="simulation_noise_label">SNR at source (contact): %d dB</string>
     <string name="simulation_rebar_mesh">Steel rebar mesh</string>
     <string name="simulation_button_run">Simulate</string>
@@ -69,11 +69,11 @@
     <string name="simulation_metric_attenuation">Attenuation</string>
     <string name="simulation_metric_channel_snr">Channel SNR</string>
     <string name="simulation_metric_ber">Bit error rate</string>
-    <string name="simulation_metric_depth">Depth</string>
+    <string name="simulation_metric_distance">Horizontal distance</string>
     <string name="simulation_depth_mesh_suffix"> + mesh</string>
     <string name="simulation_metric_decoded_triage">Decoded triage</string>
     <string name="simulation_performance_curve">PERFORMANCE CURVE</string>
-    <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = depth (1–15 m)</string>
+    <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = horizontal distance (0–15 m)</string>
 
     <!-- Triage questions -->
     <string name="triage_q_conscious">Can you hear me? Tap ONCE for YES, TWICE for NO.</string>
