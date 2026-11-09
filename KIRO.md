@@ -66,7 +66,7 @@ We used Kiro to design and implement this agent end to end: the scheduled poller
 
 For the large, cross-cutting UI/UX polish pass, we ran a Kiro **workflow** rather than editing by hand. The workflow decomposed the work into three FEATs (design system + splash + navigation transitions; vectorized iconography + reusable component library; reconnecting the beacon screen to real service state + a scripted demo mode), then ran an implement-and-review loop with an independent semantic reviewer that verified every critical physics constraint in the resulting code before issuing an APPROVED verdict.
 
-This is where custom agents earned their place: a `wf-coder` agent implemented each FEAT, and a `semantic_reviewer` agent independently checked the diff — including confirming zero emoji glyphs, zero occurrences of the physically incorrect term "infrasound", LRA-only transmission in the demo path, and Spanish-comment/English-identifier conventions. The two-agent split (builder + independent reviewer) caught integration seams a single pass would have missed.
+This is where custom agents earned their place: a `wf-coder` agent implemented each FEAT, and a `semantic_reviewer` agent independently checked the diff — including confirming zero emoji glyphs, zero occurrences of a physically wrong label for the band (150–250 Hz is low audible/seismic, not below 20 Hz), LRA-only transmission in the demo path, and Spanish-comment/English-identifier conventions. The two-agent split (builder + independent reviewer) caught integration seams a single pass would have missed.
 
 ### Evidence in the repository
 
