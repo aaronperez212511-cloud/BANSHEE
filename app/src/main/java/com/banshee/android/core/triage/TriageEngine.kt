@@ -5,6 +5,10 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import androidx.annotation.StringRes
 import com.banshee.android.R
@@ -80,10 +84,42 @@ class TriageEngine @Inject constructor(
         detriggerRatio = 1.5
     )
 
+    // Vibrador para confirmación háptica inmediata de cada golpe detectado.
+    // En oscuridad absoluta, la víctima necesita saber que su golpe fue registrado.
+    private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    }
+
     // Estado del detector de golpes
     private var awaitingResponse = false
+    private var isSpeaking = false        // true mientras el TTS reproduce voz
+
+    // Sesión del flujo de triaje: al iniciar un flujo nuevo se incrementa y
+    // todos los callbacks retardados (timeouts, ventana doble golpe) del flujo
+    // anterior quedan invalidados — evita flujos entrelazados si el servicio
+    // se activa dos veces.
+    private var triageSession = 0
+
+    // Ficha de la PREGUNTA en curso. Cada espera de golpes la incrementa y
+    // todos los temporizadores (asentamiento, timeout, ventana de decision)
+    // solo actuan si su ficha sigue vigente. Sin esto, el timeout de 10 s de
+    // una pregunta ya respondida disparaba durante la siguiente y la volvia a
+    // preguntar: el triaje regresaba de la 3ra a la 2da en bucle (9 nov 2026).
+    private var questionToken = 0
+    private var decisionToken = 0
+    private var diagSamples = 0L  // DIAGNÓSTICO TEMPORAL
     private var tapCount = 0
     private var lastTapTime = 0L
+    private var eventCounted = false  // el evento STA/LTA actual ya conto su golpe
+
+    // Pasa-altos de 1 polo por eje para el detector de golpes
+    private var hpLastTs = Long.MIN_VALUE
+    private val hpPrevIn = DoubleArray(3)
+    private val hpPrevOut = DoubleArray(3)
+    private val hpRc = 1.0 / (2.0 * Math.PI * TAP_HIGH_PASS_HZ)
     private var onResponseCallback: ((Boolean) -> Unit)? = null
 
     // Resultado de triaje acumulado
@@ -117,7 +153,9 @@ class TriageEngine @Inject constructor(
                 Timber.e("TriageEngine: TTS inicialización falló")
             }
         }
-        sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+        // 200 Hz explícitos (5000 µs) — el STA/LTA está calibrado para 200 Hz;
+        // una tasa menor rompe la calibración del warmup y deja ciego el detector.
+        sensorManager.registerListener(this, accelerometer, 5000)
     }
 
     /**
@@ -125,6 +163,10 @@ class TriageEngine @Inject constructor(
      * Reproduce el mensaje de orientación inicial y luego recorre el árbol de preguntas.
      */
     fun startTriageSequence(onComplete: (TriageResult) -> Unit) {
+        triageSession++              // invalida callbacks pendientes de flujos anteriores
+        triageAnswers.clear()
+        awaitingResponse = false
+        tapCount = 0
         _triageState.value = TriageState.Active
 
         // Mensaje de orientación inicial
@@ -136,7 +178,13 @@ class TriageEngine @Inject constructor(
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
         _currentQuestion.value = question
         speak(context.getString(question.promptRes)) {
-            awaitTapResponse(timeoutMs = TAP_TIMEOUT_MS) { answered ->
+            awaitTapResponse(
+                timeoutMs = TAP_TIMEOUT_MS,
+                onTimeout = {
+                    // Nunca asumir: repetir la misma pregunta hasta obtener golpes reales
+                    askQuestion(question, onComplete)
+                }
+            ) { answered ->
                 triageAnswers[question] = answered
 
                 val nextQuestion = getNextQuestion(question, answered)
@@ -169,8 +217,11 @@ class TriageEngine @Inject constructor(
      * @param onComplete callback con el [TriageResult] final
      */
     fun startScriptedTriage(script: List<Boolean>, onComplete: (TriageResult) -> Unit) {
+        triageSession++              // invalida callbacks pendientes de flujos anteriores
         _triageState.value = TriageState.Active
         triageAnswers.clear()
+        awaitingResponse = false
+        tapCount = 0
 
         scriptedScope.launch {
             speak(context.getString(R.string.triage_intro_demo)) {}
@@ -216,28 +267,48 @@ class TriageEngine @Inject constructor(
 
     /**
      * Espera la respuesta del usuario via golpes físicos.
-     * Timeout: si no hay respuesta, asume NO (peor caso de seguridad).
+     *
+     * REGLA DE SEGURIDAD DE VIDA: el timeout NUNCA inventa una respuesta.
+     * Si expira el tiempo sin golpes detectados, se invoca [onTimeout] para
+     * que el llamador REPITA la pregunta. Asumir "NO" sin evidencia reportaría
+     * a una víctima inconsciente como respondida y desperdiciaría tiempo de
+     * rescate de quienes sí pueden ser salvados.
      */
-    private fun awaitTapResponse(timeoutMs: Long, callback: (Boolean) -> Unit) {
+    private fun awaitTapResponse(timeoutMs: Long, onTimeout: () -> Unit, callback: (Boolean) -> Unit) {
         tapCount = 0
-        awaitingResponse = true
+        eventCounted = false
+        awaitingResponse = false
         onResponseCallback = null
         staLta.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
+        hpLastTs = Long.MIN_VALUE  // el pasa-altos arranca limpio
+        val token = ++questionToken  // temporizadores de ESTA pregunta solamente
 
-        // Timeout: si no hay respuesta → asume NO
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            if (awaitingResponse) {
+        // Margen de asentamiento tras la locución: la vibración residual del
+        // altavoz en el chasis decae antes de abrir la ventana de escucha.
+        mainHandler.postDelayed({
+            if (token == questionToken) awaitingResponse = true
+        }, SPEECH_SETTLE_MS)
+
+        // Timeout sin golpes → repetir la pregunta (jamás asumir una respuesta).
+        // Si hay golpes contados esperando la ventana de decision, no es un
+        // timeout: la decision llegara en DOUBLE_TAP_WINDOW_MS.
+        mainHandler.postDelayed({
+            if (token == questionToken && awaitingResponse && tapCount == 0) {
                 awaitingResponse = false
-                Timber.d("TriageEngine: timeout — asumiendo NO")
-                callback(false)
+                questionToken++  // invalida cualquier temporizador restante
+                Timber.d("TriageEngine: timeout sin golpes — repitiendo pregunta")
+                onTimeout()
             }
-        }, timeoutMs)
+        }, timeoutMs + SPEECH_SETTLE_MS)
 
         onResponseCallback = { response ->
             awaitingResponse = false
+            questionToken++  // la pregunta quedo respondida: sus temporizadores mueren
             callback(response)
         }
     }
+
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /**
      * Detecta golpes físicos en el acelerómetro mediante STA/LTA recursivo.
@@ -251,36 +322,85 @@ class TriageEngine @Inject constructor(
      * Un golpe (flanco de disparo STA/LTA) = SÍ; dos golpes en la ventana = NO.
      */
     override fun onSensorChanged(event: SensorEvent) {
-        if (!awaitingResponse) return
+        if (!awaitingResponse || isSpeaking) return  // jamás escuchar mientras el TTS habla
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        val ax = event.values[0]
-        val ay = event.values[1]
-        val az = event.values[2]
-        val magnitude = sqrt(ax * ax + ay * ay + az * az.toDouble())
-        // Remover la gravedad para alimentar al STA/LTA con la componente dinámica
-        val dynamic = abs(magnitude - SensorManager.GRAVITY_EARTH)
+        // Componente dinamica con pasa-altos por eje (TAP_HIGH_PASS_HZ). Antes se
+        // usaba |a| - 9.81: el error de calibracion del sensor cambia |a| en
+        // reposo segun la orientacion (NOTE 60: ~1.07 m/s^2 de sobra) y el
+        // movimiento lento de la mano entraba completo. Eso inflaba la LTA y
+        // ahogaba los golpes (ratio ~1). El pasa-altos quita gravedad, offset y
+        // movimiento lento; el golpe, que es un impulso, pasa entero.
+        val ts = event.timestamp
+        if (hpLastTs == Long.MIN_VALUE || ts <= hpLastTs) {
+            for (i in 0..2) { hpPrevIn[i] = event.values[i].toDouble(); hpPrevOut[i] = 0.0 }
+            hpLastTs = ts
+            return
+        }
+        val dt = (ts - hpLastTs) / 1e9
+        hpLastTs = ts
+        val alpha = hpRc / (hpRc + dt)
+        var sumSq = 0.0
+        for (i in 0..2) {
+            val x = event.values[i].toDouble()
+            val y = alpha * (hpPrevOut[i] + x - hpPrevIn[i])
+            hpPrevIn[i] = x; hpPrevOut[i] = y
+            sumSq += y * y
+        }
+        val dynamic = sqrt(sumSq)
 
         val sample = staLta.process(dynamic)
 
-        // Solo el flanco de disparo cuenta como un golpe nuevo (histéresis interna)
-        if (sample.eventTriggered) {
+        // DIAGNÓSTICO TEMPORAL: observar la señal real del acelerómetro en campo
+        diagSamples++
+        if (dynamic > 1.0) {
+            Timber.w("DIAG tap-candidate: dynamic=${"%.2f".format(dynamic)} ratio=${"%.2f".format(sample.ratio)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)}")
+        }
+        if (diagSamples % 100 == 0L) {
+            Timber.w("DIAG estado: dynamic=${"%.3f".format(dynamic)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)} ratio=${"%.2f".format(sample.ratio)} awaiting=$awaitingResponse")
+        }
+
+        // Un golpe = UN evento STA/LTA (desde el disparo hasta el des-disparo)
+        // cuyo pico supera el piso absoluto TAP_MIN_DYNAMIC_G. Antes solo se
+        // miraba la muestra del flanco: si el disparo caia en la subida (p.ej.
+        // 1.8) y el pico llegaba 1-2 muestras despues (8-9), el golpe se perdia
+        // (visto en el NOTE 60, 9 nov 2026). La vibracion del altavoz TTS, la
+        // voz o el temblor de mano no alcanzan el piso.
+        if (!sample.isInEvent) eventCounted = false
+        if (sample.isInEvent && !eventCounted && dynamic >= TAP_MIN_DYNAMIC_G) {
             val now = System.currentTimeMillis()
             if (now - lastTapTime > TAP_DEBOUNCE_MS) {
+                eventCounted = true
                 tapCount++
                 lastTapTime = now
+                confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
                 Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
 
-                // Esperar la ventana de doble golpe para decidir SÍ/NO
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    if (awaitingResponse) {
+                // Decidir SÍ/NO DOUBLE_TAP_WINDOW_MS despues del ULTIMO golpe:
+                // cada golpe nuevo reemplaza la decision pendiente.
+                val token = questionToken
+                val decision = ++decisionToken
+                mainHandler.postDelayed({
+                    if (awaitingResponse && token == questionToken && decision == decisionToken) {
                         val isYes = tapCount == 1
                         Timber.i("TriageEngine: respuesta=${if (isYes) "SÍ" else "NO"} ($tapCount golpes)")
-                        onResponseCallback?.invoke(isYes)
                         tapCount = 0
+                        onResponseCallback?.invoke(isYes)
                     }
                 }, DOUBLE_TAP_WINDOW_MS)
             }
+        }
+    }
+
+    /**
+     * Vibración corta de confirmación para que la víctima sepa, en oscuridad
+     * absoluta, que su golpe fue registrado por el sistema.
+     */
+    private fun confirmTapFeedback() {
+        if (vibrator.hasVibrator()) {
+            vibrator.vibrate(
+                VibrationEffect.createOneShot(TAP_FEEDBACK_MS, VibrationEffect.DEFAULT_AMPLITUDE)
+            )
         }
     }
 
@@ -341,16 +461,29 @@ class TriageEngine @Inject constructor(
         val utteranceId = "banshee_${System.currentTimeMillis()}"
         tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
             override fun onStart(id: String?) {}
-            override fun onDone(id: String?) { if (id == utteranceId) onDone() }
+            override fun onDone(id: String?) {
+                if (id == utteranceId) { isSpeaking = false; onDone() }
+            }
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) { onDone() }
+            override fun onError(id: String?) { isSpeaking = false; onDone() }
         })
 
+        isSpeaking = true  // bloquea el detector mientras el chasis vibra con la voz
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
     }
 
     fun shutdown() {
         scriptedScope.coroutineContext.cancelChildren()
+        // Invalida todos los temporizadores y vuelve a Idle. Antes el estado
+        // quedaba en Active/Completed tras detener la baliza: la pantalla seguia
+        // "activa", ignoraba el toque largo del demo y el boton solo mandaba STOP.
+        triageSession++
+        questionToken++
+        decisionToken++
+        awaitingResponse = false
+        tapCount = 0
+        onResponseCallback = null
+        _triageState.value = TriageState.Idle
         _currentQuestion.value = null
         tts?.stop()
         tts?.shutdown()
@@ -361,7 +494,15 @@ class TriageEngine @Inject constructor(
         const val TAP_THRESHOLD_G      = 3.5   // g — umbral para contar golpe (ajustable en campo)
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
-        const val TAP_TIMEOUT_MS       = 10_000L // 10s timeout por pregunta
+        const val TAP_TIMEOUT_MS       = 10_000L // 10s sin golpes → repite la pregunta (nunca asume)
+        const val TAP_FEEDBACK_MS      = 60L    // Vibración corta de confirmación por golpe
+        const val TAP_MIN_DYNAMIC_G    = 2.0    // Piso absoluto del pico de un golpe, en m/s^2 (SensorEvent)
+        // Quita gravedad, offset del sensor y movimiento de la mano. Un golpe es
+        // un impulso de pocos ms (energia hasta ~100 Hz); levantar o girar el
+        // telefono es < 10 Hz y tarda 100+ ms en subir (visto en el NOTE 60:
+        // "golpes" que eran el telefono moviendose). 15 Hz separa ambos.
+        const val TAP_HIGH_PASS_HZ     = 15.0
+        const val SPEECH_SETTLE_MS     = 400L   // Asentamiento tras la locución TTS
 
         // Modo demo guionizado: pausas realistas para que la demostración
         // sea legible sin depender de golpes físicos.
@@ -400,7 +541,11 @@ data class TriageResult(
 ) {
     /**
      * Serializa el resultado en un paquete de 3 bytes para transmisión LRA.
-     * Formato: [byte0: flags de estado] [byte1: prioridad + timestamp_hi] [byte2: timestamp_lo]
+     * Formato: [byte0: flags de estado] [byte1: prioridad:2 + timestamp_hi:6] [byte2: timestamp_lo:8]
+     *
+     * El timestamp ocupa 14 bits (segundos modulo 16384, ventana de ~4.5 h).
+     * Con 16 bits, los 2 bits altos del timestamp se mezclaban por OR con los
+     * bits de prioridad: una victima RED podia decodificarse como BLACK.
      */
     fun toBytes(): ByteArray {
         val flags = ((if (conscious) 1 else 0) shl 4) or
@@ -410,13 +555,18 @@ data class TriageResult(
                     (if (othersNearby) 1 else 0)
 
         val priorityByte = priority.code and 0x03
-        val tsCompressed = ((timestamp / 1000) and 0xFFFF).toInt()
+        val tsCompressed = ((timestamp / 1000) and TIMESTAMP_MASK).toInt()
 
         return byteArrayOf(
             flags.toByte(),
             ((priorityByte shl 6) or (tsCompressed ushr 8)).toByte(),
             (tsCompressed and 0xFF).toByte()
         )
+    }
+
+    companion object {
+        // 14 bits de timestamp: 6 en byte1 (debajo de la prioridad) + 8 en byte2
+        const val TIMESTAMP_MASK = 0x3FFFL
     }
 }
 

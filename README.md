@@ -17,9 +17,10 @@ BANSHEE turns commercial Android smartphones into **interactive seismic transcei
 | Resurrected technology | Origin | Use in BANSHEE |
 |------------------------|--------|----------------|
 | FSK acoustic modems | 1970s | Base principle: data via mechanical waves |
-| Chirp Spread Spectrum | Cold War pulse-compression radar | Multipath resilience in rubble |
+| On-off keying (OOK) | 1840s telegraph | Data as presence/absence of LRA vibration |
 | Barker code | 1950s military radar | Packet synchronization in seismic noise |
-| Chirp communication | Cetacean bioacoustics | Low-frequency modulation in dense media |
+| Manchester coding | 1949 (Manchester Mark 1 drum memory) | Each bit is vibrate+silence or silence+vibrate: data can never mimic the preamble |
+| CRC error detection | 1961 (W. W. Peterson) | A misread packet is discarded, never shown as real triage |
 
 ## Why it works where others fail
 
@@ -34,10 +35,10 @@ BANSHEE-OPS Backend
     ↓
 BANSHEE App (ForegroundService + WakeLock 72h)
     ↓ TTS triage tree + physical knock detection
-    ↓ LRA: Barker-13 + CSS chirp 100→250 Hz
+    ↓ LRA: Barker-13 + OOK at the LRA resonance + Manchester payload + CRC-16
     ↓ ~~~ seismic waves through structure ~~~
     ↓ MEMS accelerometer as contact geophone
-    ↓ Matched filter + cross-correlation
+    ↓ Energy detector + Barker-13 sync + Manchester half-slot compare + CRC-16 check
     ↓ Decode → victim triage status
 ```
 
@@ -50,7 +51,7 @@ No screen. No sight. No network. A knock on the floor is enough.
 ## Stack
 
 - **Android:** Kotlin + Jetpack Compose + Hilt · minSdk 26
-- **DSP:** ChirpGenerator, BarkerCode, LraTransmitter, SeismicReceiver
+- **DSP:** SeismicFrame, BarkerCode, LraTransmitter, OokFrameReceiver, SeismicReceiver
 - **Backend:** Firebase Cloud Functions + Firestore + FCM
 
 ## Privacy

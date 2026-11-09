@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BANSHEE — Trayectoria de la Onda Vibroacustica</title>
+<style>
+  body{margin:0;background:#000;color:#EBEBF5;font-family:-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:16px 24px;border-bottom:1px solid #1C1C1E}
+  h1{margin:0;color:#FF3B30;letter-spacing:6px;font-size:26px;font-weight:900}
+  .sub{color:#8E8E93;font-size:13px;margin-top:6px}
+  .wrap{display:flex;flex-wrap:wrap;gap:20px;padding:20px 24px;align-items:flex-start}
+  canvas{background:#0A0A0C;border-radius:14px;border:1px solid #1C1C1E}
+  .panel{flex:1;min-width:300px}
+  .stage{background:#1C1C1E;border-radius:10px;padding:11px 14px;margin-bottom:8px;border-left:3px solid #333;transition:all .25s}
+  .stage.active{border-left-color:#FF3B30;background:#241316;transform:translateX(4px)}
+  .stage h3{margin:0 0 3px;font-size:13px;font-weight:600}
+  .stage p{margin:0;font-size:11px;color:#8E8E93;font-family:ui-monospace,monospace}
+  .decoded{font-family:ui-monospace,monospace;font-size:13px;line-height:1.7}
+  .byte{display:inline-block;background:#0A0A0C;border:1px solid #333;border-radius:4px;padding:2px 7px;margin:2px;font-family:ui-monospace,monospace;color:#30D158}
+  .red{color:#FF3B30;font-weight:700}
+  .legend{font-size:11px;color:#636366;padding:0 24px 28px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>B A N S H E E</h1>
+  <div class="sub">Trayectoria de la onda vibroacustica &middot; victima &rarr; escombros &rarr; rescatista &middot; decodificacion triaje &harr; vibracion</div>
+</header>
+<div class="wrap">
+  <canvas id="scene" width="440" height="560"></canvas>
+  <div class="panel" id="stages"></div>
+</div>
+<div class="legend" id="legend">
+  Animacion del pipeline DISENADO de BANSHEE. El LRA inyecta vibracion de 150-250 Hz por acoplamiento estructural (no por aire, evitando la perdida de impedancia del 99.9%). La onda sube por el concreto atenuandose; el acelerometro del rescatista la capta a 200 Hz y el receptor OOK mide la energia de cada simbolo, se sincroniza con Barker-13 y valida los 3 bytes de triaje con CRC-16. La malla de acero anade atenuacion extra.
+</div>
+<script>
+const c=document.getElementById("scene"),x=c.getContext("2d");
+const W=440,H=560,victimY=500,rescuerY=70;
+const STAGES=[
+ ["1 - Triaje por golpes","TriageEngine.toBytes() -> 3 bytes"],
+ ["2 - Codificacion","SeismicFrame: Barker-13 + OOK + CRC-16"],
+ ["3 - Transmision LRA","LraTransmitter -> tren de pulsos createOneShot"],
+ ["4 - Propagacion","acoplamiento estructural - atenuacion / frecuencia"],
+ ["5 - Geofono MEMS","SeismicReceiver - acelerometro a 200 Hz"],
+ ["6 - Detector OOK","OokFrameReceiver: energia + sincronia Barker + CRC"],
+ ["7 - Decodificacion","TriageDecoder -> estado de la victima"]
+];
+const se=document.getElementById("stages");
+se.innerHTML=STAGES.map((s,i)=>"<div class=\"stage\" id=\"st"+i+"\"><h3>"+s[0]+"</h3><p>"+s[1]+"</p></div>").join("")+
+ "<div class=\"stage\" id=\"out\"><h3>Salida decodificada</h3><div class=\"decoded\" id=\"dec\">&mdash; esperando senal &mdash;</div></div>";
+let t=0,pulses=[];
+function rr(a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);}
+function setActive(i){for(let k=0;k<STAGES.length;k++)document.getElementById("st"+k).classList.toggle("active",k===i);}
+function inset(lt,rec){
+ const ix=285,iy=92,iw=140,ih=74;
+ x.fillStyle="#000";rr(ix,iy,iw,ih,6);x.fill();x.strokeStyle="#333";x.lineWidth=1;rr(ix,iy,iw,ih,6);x.stroke();
+ x.strokeStyle="#49494d";x.beginPath();x.moveTo(ix,iy+ih/2);x.lineTo(ix+iw,iy+ih/2);x.stroke();
+ x.fillStyle="#636366";x.font="8px monospace";x.fillText("acelerometro RX",ix+5,iy+11);
+ if(lt>=120&&lt<270){
+  x.strokeStyle="#FF9500";x.lineWidth=1;x.beginPath();
+  for(let i=0;i<iw;i++){const f=0.12+i*0.004,n=(Math.random()-0.5)*7,y=iy+ih/2-(Math.sin(i*f)*9*(rec?1:0.35)+n);i?x.lineTo(ix+i,y):x.moveTo(ix+i,y);}
+  x.stroke();x.fillStyle="#FF9500";x.fillText("senal + ruido (SNR<0)",ix+5,iy+ih-6);
+ }else if(lt>=270){
+  x.strokeStyle="#30D158";x.lineWidth=1;x.beginPath();
+  for(let i=0;i<iw;i++){const d=Math.abs(i-iw*0.5),y=iy+ih/2-(d<3?(30-d*5):(Math.random()-0.5)*3);i?x.lineTo(ix+i,y):x.moveTo(ix+i,y);}
+  x.stroke();x.fillStyle="#30D158";x.fillText("pico de sincronia - Barker OK",ix+5,iy+ih-6);
+ }
+}
+function decoded(){
+ return "<span class=\"byte\">0xB4</span><span class=\"byte\">0x80</span><span class=\"byte\">0x1A</span><br>"+
+ "<span class=\"red\">* PRIORIDAD ROJA</span><br>Consciente: si &middot; Respira: si<br>Dolor pecho: si &middot; Mueve: no &middot; Otros: si";
+}
+function draw(){
+ t++;const lt=t%380;
+ x.clearRect(0,0,W,H);x.fillStyle="#0A0A0C";x.fillRect(0,0,W,H);
+ x.fillStyle="#1C1C1E";x.fillRect(0,0,W,80);x.strokeStyle="#333";x.lineWidth=1;x.beginPath();x.moveTo(0,80);x.lineTo(W,80);x.stroke();
+ x.save();x.globalAlpha=0.22;x.strokeStyle="#5a5a5e";
+ for(let i=0;i<10;i++){const y=105+i*40;x.beginPath();for(let xx=0;xx<=W;xx+=28)x.lineTo(xx,y+Math.sin((xx+i*22)*0.05)*6);x.stroke();}
+ x.restore();
+ x.fillStyle="#2a2a2e";for(let i=0;i<46;i++)x.fillRect((i*57)%W,112+((i*41)%360),3,3);
+ x.fillStyle="#FF9500";rr(203,rescuerY-20,34,54,6);x.fill();x.fillStyle="#000";x.font="10px monospace";x.fillText("RX",212,rescuerY+12);
+ x.fillStyle="#8E8E93";x.font="11px monospace";x.fillText("Rescatista (superficie)",150,34);
+ x.fillStyle="#FF3B30";rr(203,victimY-20,34,54,6);x.fill();x.fillStyle="#fff";x.font="10px monospace";x.fillText("TX",212,victimY+12);
+ x.fillStyle="#8E8E93";x.fillText("Victima (enterrada)",150,victimY+48);
+ if(lt===0){pulses=[];document.getElementById("dec").innerHTML="&mdash; esperando senal &mdash;";document.getElementById("out").classList.remove("active");}
+ if(lt<120&&lt%11===0)pulses.push({y:victimY-24,hit:false});
+ if(lt<30)setActive(0);else if(lt<60)setActive(1);else if(lt<120)setActive(2);else if(lt<210)setActive(3);
+ let rec=0;
+ for(const p of pulses){
+  p.y-=2.1;const dist=(victimY-24)-p.y,total=(victimY-24)-(rescuerY+12),a=Math.max(0,1-dist/total*0.82),r=6+dist*0.16;
+  x.strokeStyle="rgba(255,59,48,"+(a*0.9)+")";x.lineWidth=2;
+  x.beginPath();x.arc(220,p.y,r,Math.PI*1.12,Math.PI*1.88);x.stroke();
+  x.beginPath();x.arc(220,p.y,r,Math.PI*0.12,Math.PI*0.88);x.stroke();
+  if(p.y<=rescuerY+14&&!p.hit){p.hit=true;}
+  if(p.hit)rec++;
+ }
+ pulses=pulses.filter(p=>p.y>rescuerY+6);
+ inset(lt,rec);
+ if(lt>=300){setActive(6);document.getElementById("out").classList.add("active");document.getElementById("dec").innerHTML=decoded();}
+ else if(lt>=270)setActive(5);else if(lt>=210)setActive(4);
+ requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>

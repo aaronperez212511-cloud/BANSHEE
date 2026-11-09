@@ -5,36 +5,32 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import com.banshee.android.core.acoustic.BarkerCode
-import com.banshee.android.core.acoustic.ChirpGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.sqrt
+import kotlin.math.log10
 
 /**
- * Receptor sísmico via acelerómetro MEMS — modo geófono de contacto.
+ * Receptor sismico via acelerometro MEMS — modo geofono de contacto.
  *
- * PRINCIPIO DE OPERACIÓN:
- * Al presionar físicamente el teléfono contra la estructura de escombros,
- * el acelerómetro MEMS triaxial actúa como un sismógrafo/geófono de contacto,
- * aislado casi en su totalidad del ruido aéreo.
+ * Al apoyar el telefono contra la estructura, el acelerometro triaxial capta
+ * la vibracion del LRA de la victima transmitida por el concreto.
  *
- * Los acelerómetros MEMS modernos tienen densidades de ruido < 100 μg/√Hz,
- * comparables a geófonos comerciales de baja gama para frecuencias 150–250 Hz.
+ * El acelerometro llega a ~200 Hz (NOTE 60: minDelay 5000 us). Su limite de
+ * Nyquist es 100 Hz, por debajo de la resonancia del LRA (150-250 Hz): la
+ * senal llega aliasada. Por eso la demodulacion es por ENERGIA (OOK), que no
+ * depende de la frecuencia a la que caiga el alias. Toda la logica DSP vive en
+ * [OokFrameReceiver], el mismo codigo que valida PipelineSimulator.
  *
- * PIPELINE DE PROCESAMIENTO:
- *   1. Muestreo a máxima frecuencia del sensor (típicamente 200 Hz en Android)
- *   2. Cálculo de la magnitud de aceleración: |a| = √(ax²+ay²+az²) − g
- *   3. Filtro pasa-banda 100–300 Hz (ventana deslizante con pesos Blackman-Harris)
- *   4. Buffer circular de muestras
- *   5. Detección del preámbulo Barker via correlación deslizante
- *   6. Una vez detectado Barker: activar filtro adaptado CSS
- *   7. Demodular payload → paquete de triaje
+ * Solo se emiten tramas con CRC-16 valido. Una trama con CRC invalido se
+ * registra y se descarta: el rescatista nunca ve un triaje no verificado.
  */
 @Singleton
 class SeismicReceiver @Inject constructor(
@@ -47,187 +43,135 @@ class SeismicReceiver @Inject constructor(
     private val accelerometer: Sensor? =
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    // Buffer circular de muestras para correlación deslizante
-    private val buffer = CircularBuffer(BUFFER_SIZE)
+    private val frameReceiver = OokFrameReceiver(onBinEnergy = ::onBinEnergy)
 
-    // Canal de resultados demodulados
     private val _detectedPackets = Channel<TriagePacketResult>(Channel.BUFFERED)
     val detectedPackets: Flow<TriagePacketResult> = _detectedPackets.receiveAsFlow()
 
-    // Estado del receptor
-    private var isListening = false
-    private var barkerDetected = false
-    private var barkerTimestamp = 0L
+    // ── Nivel en vivo (medido, no simulado) ──
+    // Energia de cada bin de 25 ms en dB sobre el piso de ruido. El piso es el
+    // percentil FLOOR_PERCENTILE de los ultimos FLOOR_BINS bins (10 s). No se usa
+    // el minimo: el acelerometro cuantiza (repite valores) y deja bins con
+    // energia casi cero, lo que hundia el piso y llenaba la barra sin senal
+    // (visto en el NOTE 60, 9 nov 2026). Con OOK siempre hay silencios, asi que
+    // un percentil bajo es el ruido real del sensor y del entorno.
+    private val floorWindow = ArrayDeque<Double>()
+    private val rawHistory = ArrayDeque<Double>()
+    private var binsSinceEmit = 0
+    private var emitsSinceLog = 0
+    private val _liveLevelDb = MutableStateFlow<List<Float>>(emptyList())
 
-    // Plantilla de referencia del chirp para filtro adaptado
-    private val chirpTemplate = ChirpGenerator().generateReferenceTemplate(SAMPLE_RATE)
+    /** Ultimos HISTORY_BINS niveles en dB sobre el piso (mas reciente al final). */
+    val liveLevelDb: StateFlow<List<Float>> = _liveLevelDb.asStateFlow()
+
+    private var isListening = false
 
     /**
-     * Inicia el modo geófono de contacto.
-     * Requiere que el teléfono esté físicamente apoyado sobre la estructura.
+     * Inicia el modo geofono de contacto.
      *
-     * @param samplingDelay  Retraso de muestreo. SENSOR_DELAY_FASTEST ≈ 200 Hz
+     * @param samplingDelayUs  Periodo de muestreo en microsegundos (5000 us = 200 Hz).
+     *                         Se evita SENSOR_DELAY_FASTEST (0 us) porque desde API 31
+     *                         dispara SecurityException sin HIGH_SAMPLING_RATE_SENSORS.
      */
-    fun startListening(samplingDelay: Int = SensorManager.SENSOR_DELAY_FASTEST) {
+    fun startListening(samplingDelayUs: Int = SAMPLING_PERIOD_US) {
         if (accelerometer == null) {
-            Timber.e("Acelerómetro MEMS no disponible en este dispositivo")
+            Timber.e("Acelerometro MEMS no disponible en este dispositivo")
             return
         }
-
-        sensorManager.registerListener(this, accelerometer, samplingDelay)
+        frameReceiver.reset()
+        resetLiveLevel()
+        sensorManager.registerListener(this, accelerometer, samplingDelayUs)
         isListening = true
-        Timber.i("SeismicReceiver: geófono de contacto activo — muestrando a ~$SAMPLE_RATE Hz")
+        Timber.i("SeismicReceiver: geofono activo, periodo ${samplingDelayUs} us (minDelay del sensor ${accelerometer.minDelay} us)")
     }
 
-    /**
-     * Detiene el muestreo del acelerómetro.
-     */
     fun stopListening() {
         sensorManager.unregisterListener(this)
         isListening = false
-        buffer.clear()
-        barkerDetected = false
-        Timber.i("SeismicReceiver: geófono detenido")
+        frameReceiver.reset()
+        resetLiveLevel()
+        Timber.i("SeismicReceiver: geofono detenido")
     }
 
     override fun onSensorChanged(event: SensorEvent) {
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        // Magnitud de aceleración total (elimina gravedad con filtro de paso alto simple)
-        val ax = event.values[0]
-        val ay = event.values[1]
-        val az = event.values[2]
-        val magnitude = sqrt(ax * ax + ay * ay + az * az.toDouble()).toFloat()
-
-        // Almacenar muestra normalizada en buffer circular
-        buffer.add(magnitude.toDouble())
-
-        // Procesar cuando el buffer esté lleno
-        if (buffer.isFull()) {
-            processBuffer()
+        val frames = frameReceiver.push(
+            event.timestamp,
+            event.values[0].toDouble(),
+            event.values[1].toDouble(),
+            event.values[2].toDouble()
+        )
+        for (frame in frames) {
+            val data = frame.data
+            if (data == null) {
+                Timber.w("SeismicReceiver: trama sincronizada (r=%.2f) con CRC invalido, descartada".format(frame.syncCorrelation))
+                // Evidencia: bits leidos, energia por slot sobre el umbral y pesos por eje
+                Timber.w("SeismicReceiver: payloadRx=${frame.payloadBits.joinToString("")}")
+                Timber.w("SeismicReceiver: slotDb=" + frame.slotDbOverThreshold.joinToString(",") { "%.0f".format(it) })
+                Timber.w("SeismicReceiver: pesosXYZ=" + frame.axisWeights.joinToString(",") { "%.2e".format(it) })
+                continue
+            }
+            val result = TriagePacketResult(
+                rawBytes = data,
+                timestamp = System.currentTimeMillis(),
+                signalStrength = frame.snrDb
+            )
+            _detectedPackets.trySend(result)
+            Timber.i("SeismicReceiver: trama valida (CRC ok), r=%.2f, SNR=%.1f dB".format(frame.syncCorrelation, frame.snrDb))
         }
+    }
+
+    private fun onBinEnergy(energy: Double) {
+        if (energy.isNaN() || energy <= 0.0) return
+        floorWindow.addLast(energy)
+        if (floorWindow.size > FLOOR_BINS) floorWindow.removeFirst()
+        rawHistory.addLast(energy)
+        if (rawHistory.size > HISTORY_BINS) rawHistory.removeFirst()
+        if (++binsSinceEmit >= EMIT_EVERY_BINS) {
+            binsSinceEmit = 0
+            val sorted = floorWindow.sorted()
+            val floor = sorted[((sorted.size - 1) * FLOOR_PERCENTILE).toInt()]
+            // Se recalcula toda la historia con el piso actual: la escala es coherente
+            val levels = rawHistory.map { e ->
+                (10 * log10(e / floor)).toFloat().coerceAtLeast(0f)
+            }
+            _liveLevelDb.value = levels
+            // Evidencia en Logcat cada ~2 s: piso de ruido y pico reciente
+            if (++emitsSinceLog >= LOG_EVERY_EMITS) {
+                emitsSinceLog = 0
+                Timber.d("SeismicReceiver: piso=%.3e pico4s=%.1f dB".format(floor, levels.maxOrNull() ?: 0f))
+            }
+        }
+    }
+
+    private fun resetLiveLevel() {
+        floorWindow.clear()
+        rawHistory.clear()
+        binsSinceEmit = 0
+        _liveLevelDb.value = emptyList()
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
-        Timber.d("Acelerómetro precisión: $accuracy")
-    }
-
-    /**
-     * Procesa el buffer actual buscando preámbulo Barker y luego demodulando el payload.
-     */
-    private fun processBuffer() {
-        val signal = buffer.toArray()
-
-        if (!barkerDetected) {
-            // Fase 1: buscar preámbulo Barker
-            val barkerIdx = BarkerCode.detect(signal, threshold = 0.65)
-            if (barkerIdx >= 0) {
-                barkerDetected = true
-                barkerTimestamp = System.currentTimeMillis()
-                Timber.i("SeismicReceiver: preámbulo Barker detectado en índice $barkerIdx — iniciando demodulación CSS")
-
-                // Intentar demodular si hay suficientes datos tras el preámbulo
-                val payloadStart = barkerIdx + BarkerCode.BARKER_13.size
-                if (payloadStart < signal.size) {
-                    demodulatePayload(signal, payloadStart)
-                }
-            }
-        } else {
-            // Fase 2: demodular payload completo
-            demodulatePayload(signal, 0)
-            barkerDetected = false
-        }
-    }
-
-    /**
-     * Aplica el filtro adaptado CSS para demodular los bits del payload.
-     *
-     * MÉTODO:
-     * Para cada posición de bit esperada, realiza la correlación cruzada entre
-     * la señal recibida y la plantilla de chirp de referencia. Si el pico de
-     * correlación supera el umbral → bit 1, de lo contrario → bit 0.
-     *
-     * @param signal      Buffer de señal del acelerómetro
-     * @param startIndex  Índice de inicio del payload en el buffer
-     */
-    private fun demodulatePayload(signal: DoubleArray, startIndex: Int) {
-        val samplesPerBit = (SAMPLE_RATE * ChirpGenerator.CHIRP_DURATION_MS / 1000).toInt()
-        val payload = mutableListOf<Byte>()
-        var bitIndex = 0
-        var currentByte = 0
-
-        var pos = startIndex
-        while (pos + samplesPerBit <= signal.size) {
-            val segment = signal.copyOfRange(pos, pos + samplesPerBit)
-
-            // Correlación cruzada con plantilla del chirp
-            val correlation = crossCorrelate(segment, chirpTemplate)
-            val isOne = correlation > CORRELATION_THRESHOLD
-
-            currentByte = (currentByte shl 1) or (if (isOne) 1 else 0)
-            bitIndex++
-
-            if (bitIndex == 8) {
-                payload.add(currentByte.toByte())
-                currentByte = 0
-                bitIndex = 0
-            }
-
-            pos += samplesPerBit + (SensorManager.SENSOR_DELAY_FASTEST * BIT_GAP_SAMPLES).toInt()
-        }
-
-        if (payload.isNotEmpty()) {
-            val result = TriagePacketResult(
-                rawBytes = payload.toByteArray(),
-                timestamp = barkerTimestamp,
-                signalStrength = estimateSnr(signal)
-            )
-            _detectedPackets.trySend(result)
-            Timber.i("SeismicReceiver: paquete de triaje recibido — ${payload.size} bytes, SNR estimado: ${result.signalStrength}")
-        }
-    }
-
-    /**
-     * Correlación cruzada normalizada entre señal y plantilla del chirp.
-     * El filtro adaptado colapsa toda la energía del chirp en un pico único.
-     */
-    private fun crossCorrelate(signal: DoubleArray, template: DoubleArray): Double {
-        val len = minOf(signal.size, template.size)
-        var sum = 0.0
-        var signalPower = 0.0
-        var templatePower = 0.0
-
-        for (i in 0 until len) {
-            sum          += signal[i] * template[i]
-            signalPower  += signal[i] * signal[i]
-            templatePower += template[i] * template[i]
-        }
-
-        val denom = sqrt(signalPower * templatePower)
-        return if (denom > 0) sum / denom else 0.0
-    }
-
-    /**
-     * Estimación simple de la relación señal-ruido del buffer.
-     * Compara la potencia del segmento activo con el ruido de fondo.
-     */
-    private fun estimateSnr(signal: DoubleArray): Double {
-        val power = signal.map { it * it }.average()
-        val noise = signal.take(20).map { it * it }.average().coerceAtLeast(1e-10)
-        return 10 * Math.log10(power / noise)
+        Timber.d("Acelerometro precision: $accuracy")
     }
 
     companion object {
-        // El acelerómetro Android a SENSOR_DELAY_FASTEST ≈ 200 Hz en la mayoría de dispositivos
-        const val SAMPLE_RATE          = 200.0  // Hz
-        const val BUFFER_SIZE          = 1024   // muestras (~5 segundos a 200 Hz)
-        const val CORRELATION_THRESHOLD = 0.6   // umbral de decisión bit-1 vs bit-0
-        const val BIT_GAP_SAMPLES      = 10     // muestras del gap entre bits
+        const val SAMPLING_PERIOD_US = 5000   // 200 Hz
+        const val SAMPLE_RATE = 200.0         // Hz (nominal; el receptor usa timestamps reales)
+        const val HISTORY_BINS = 160          // 4 s de historia en pantalla (bins de 25 ms)
+        private const val FLOOR_BINS = 400    // 10 s para estimar el piso de ruido
+        private const val FLOOR_PERCENTILE = 0.2
+        private const val LOG_EVERY_EMITS = 40  // 40 x 50 ms = 2 s
+        private const val EMIT_EVERY_BINS = 2 // refresco de UI a 20 Hz
     }
 }
 
 /**
- * Resultado de un paquete de triaje demodulado.
+ * Paquete de triaje recibido con CRC valido.
+ *
+ * @property rawBytes        Los 3 bytes de datos (CRC ya verificado y retirado)
+ * @property signalStrength  SNR estimado en dB con los niveles del preambulo
  */
 data class TriagePacketResult(
     val rawBytes: ByteArray,

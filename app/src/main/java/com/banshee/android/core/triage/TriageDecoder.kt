@@ -8,9 +8,10 @@ package com.banshee.android.core.triage
  * la víctima.
  *
  * Formato del paquete (3 bytes) — debe coincidir con TriageResult.toBytes():
- *   Byte 0: [conscious:1][breathing:1][chestPain:1][canMove:1][othersNearby:1][000]
+ *   Byte 0: [000][conscious:1][breathing:1][chestPain:1][canMove:1][othersNearby:1]
  *   Byte 1: [priority:2][timestamp_hi:6]
  *   Byte 2: [timestamp_lo:8]
+ *   Timestamp: 14 bits (segundos modulo 16384).
  */
 object TriageDecoder {
 
@@ -39,7 +40,7 @@ object TriageDecoder {
         val priority = TriagePriority.entries.firstOrNull { it.code == priorityCode }
             ?: TriagePriority.YELLOW
 
-        // Timestamp comprimido (16 bits en segundos)
+        // Timestamp comprimido (14 bits en segundos)
         val tsCompressed = ((byte1 and 0x3F) shl 8) or byte2
         val timestamp = tsCompressed.toLong() * 1000
 

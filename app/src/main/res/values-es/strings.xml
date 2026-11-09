@@ -23,7 +23,7 @@
     <string name="beacon_phase_ready">Listo para activar</string>
     <string name="beacon_phase_triage_default">Evaluando estado…</string>
     <string name="beacon_phase_transmitting">Transmitiendo\nvía LRA</string>
-    <string name="beacon_tech_modulation">Modulación: CSS Chirp 100→250 Hz</string>
+    <string name="beacon_tech_modulation">Modulación: OOK sobre la resonancia del LRA (CRC-16)</string>
     <string name="beacon_tech_preamble">Preámbulo: Barker-13</string>
     <string name="beacon_tech_interval">Intervalo: cada 30 segundos</string>
     <string name="beacon_tech_wakelock">WakeLock: PARTIAL activo</string>
@@ -44,6 +44,12 @@
     <string name="rescuer_status_conscious">Consciente</string>
     <string name="rescuer_status_unresponsive">Sin respuesta</string>
     <string name="rescuer_metric_snr">SNR</string>
+    <string name="rescuer_local_heard_label">Escuchada</string>
+    <string name="rescuer_local_heard_value">%d veces (este teléfono)</string>
+    <string name="rescuer_local_sync_pending">Compartiendo en el mapa…</string>
+    <string name="rescuer_local_sync_done">Compartida en el mapa</string>
+    <string name="rescuer_local_sync_failed">Sin compartir (sin red o sin sesión): solo en este teléfono</string>
+    <string name="rescuer_local_sync_no_location">Sin compartir (sin ubicación): solo en este teléfono</string>
     <string name="rescuer_metric_position">Posición</string>
     <string name="rescuer_action_located">LOCALIZADA</string>
     <string name="rescuer_action_rescuing">EN RESCATE</string>
@@ -51,8 +57,8 @@
     <!-- Simulation -->
     <string name="simulation_mode_title">SIMULACIÓN DSP</string>
     <string name="simulation_depth_label">Profundidad de escombros: %d m</string>
-    <string name="simulation_noise_label">Ruido de fondo: %d dB SNR</string>
-    <string name="simulation_rebar_mesh">Malla de acero (jaula de Faraday)</string>
+    <string name="simulation_noise_label">SNR en la fuente (contacto): %d dB</string>
+    <string name="simulation_rebar_mesh">Malla de acero (varilla)</string>
     <string name="simulation_button_run">Simular</string>
     <string name="simulation_button_sweep">Barrido</string>
     <string name="simulation_result_recovered">SEÑAL RECUPERADA</string>

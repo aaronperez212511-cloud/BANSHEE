@@ -23,7 +23,7 @@
     <string name="beacon_phase_ready">Ready to activate</string>
     <string name="beacon_phase_triage_default">Evaluating condition…</string>
     <string name="beacon_phase_transmitting">Transmitting\nvia LRA</string>
-    <string name="beacon_tech_modulation">Modulation: CSS Chirp 100→250 Hz</string>
+    <string name="beacon_tech_modulation">Modulation: OOK on LRA resonance (CRC-16)</string>
     <string name="beacon_tech_preamble">Preamble: Barker-13</string>
     <string name="beacon_tech_interval">Interval: every 30 seconds</string>
     <string name="beacon_tech_wakelock">WakeLock: PARTIAL active</string>
@@ -44,6 +44,12 @@
     <string name="rescuer_status_conscious">Conscious</string>
     <string name="rescuer_status_unresponsive">Unresponsive</string>
     <string name="rescuer_metric_snr">SNR</string>
+    <string name="rescuer_local_heard_label">Heard</string>
+    <string name="rescuer_local_heard_value">%d times (this phone)</string>
+    <string name="rescuer_local_sync_pending">Sharing on the map…</string>
+    <string name="rescuer_local_sync_done">Shared on the map</string>
+    <string name="rescuer_local_sync_failed">Not shared (no network or session): only on this phone</string>
+    <string name="rescuer_local_sync_no_location">Not shared (no location): only on this phone</string>
     <string name="rescuer_metric_position">Position</string>
     <string name="rescuer_action_located">LOCATED</string>
     <string name="rescuer_action_rescuing">RESCUING</string>
@@ -51,8 +57,8 @@
     <!-- Simulation -->
     <string name="simulation_mode_title">DSP SIMULATION</string>
     <string name="simulation_depth_label">Rubble depth: %d m</string>
-    <string name="simulation_noise_label">Background noise: %d dB SNR</string>
-    <string name="simulation_rebar_mesh">Steel mesh (Faraday cage)</string>
+    <string name="simulation_noise_label">SNR at source (contact): %d dB</string>
+    <string name="simulation_rebar_mesh">Steel rebar mesh</string>
     <string name="simulation_button_run">Simulate</string>
     <string name="simulation_button_sweep">Sweep</string>
     <string name="simulation_result_recovered">SIGNAL RECOVERED</string>

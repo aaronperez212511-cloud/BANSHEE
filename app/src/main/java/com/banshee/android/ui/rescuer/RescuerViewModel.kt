@@ -43,7 +43,20 @@ class RescuerViewModel @Inject constructor(
             }
         }
 
-        // 2. Observar el mapa compartido de víctimas en tiempo real
+        // 2. Nivel en vivo del acelerometro (dB sobre el piso de ruido, medido)
+        viewModelScope.launch {
+            seismicReceiver.liveLevelDb.collect { levels ->
+                _uiState.update {
+                    it.copy(
+                        signalHistory = levels.map { db -> (db / LEVEL_FULL_SCALE_DB).coerceIn(0f, 1f) },
+                        currentSignalLevel = levels.lastOrNull()
+                            ?.let { db -> (db / LEVEL_FULL_SCALE_DB).coerceIn(0f, 1f) } ?: 0f
+                    )
+                }
+            }
+        }
+
+        // 3. Observar el mapa compartido de víctimas en tiempo real
         viewModelScope.launch {
             victimSync.observeVictims().collect { victims ->
                 _uiState.update { it.copy(sharedVictims = victims) }
@@ -58,10 +71,7 @@ class RescuerViewModel @Inject constructor(
     @SuppressLint("MissingPermission")
     private suspend fun handleDetectedPacket(packet: TriagePacketResult) {
         _uiState.update { current ->
-            current.copy(
-                detectedVictims = current.detectedVictims + packet,
-                currentSignalLevel = packet.signalStrength.toFloat().coerceIn(0f, 1f)
-            )
+            current.copy(detectedVictims = current.detectedVictims + packet)
         }
 
         // Decodificar el paquete de triaje
@@ -71,21 +81,59 @@ class RescuerViewModel @Inject constructor(
             return
         }
 
+        // La victima se muestra AQUI, de inmediato y sin red. Antes la pantalla
+        // solo listaba el mapa de Firestore: sin red (o sin sesion: PERMISSION_DENIED,
+        // NOTE 60 9 nov 2026) una trama decodificada con CRC valido no aparecia.
+        // La baliza repite cada 30 s el MISMO paquete: se agrupa por sus bytes.
+        val key = packet.rawBytes.joinToString("") { "%02x".format(it) }
+        val isNew = _uiState.value.localVictims.none { it.key == key }
+        _uiState.update { current ->
+            val existing = current.localVictims.firstOrNull { it.key == key }
+            val updated = if (existing != null) {
+                existing.copy(
+                    lastHeardAt = packet.timestamp,
+                    timesHeard = existing.timesHeard + 1,
+                    snrDb = packet.signalStrength
+                )
+            } else {
+                LocalVictim(
+                    key = key,
+                    triage = triage,
+                    firstHeardAt = packet.timestamp,
+                    lastHeardAt = packet.timestamp,
+                    timesHeard = 1,
+                    snrDb = packet.signalStrength,
+                    sync = SyncState.PENDING
+                )
+            }
+            current.copy(localVictims = listOf(updated) + current.localVictims.filter { it.key != key })
+        }
+        if (!isNew) return  // ya se intento compartir esta victima
+
         if (!TriageDecoder.isConsistent(triage)) {
             Timber.w("RescuerViewModel: paquete inconsistente — posible error de demodulación")
         }
 
         // Obtener ubicación del rescatista (aproxima la de la víctima)
         val location = getRescuerLocation()
-        if (location != null) {
+        val sync = if (location != null) {
             victimSync.reportVictim(
                 triage = triage,
                 rescuerLat = location.first,
                 rescuerLon = location.second,
                 signalSnrDb = packet.signalStrength
+            ).fold(
+                onSuccess = { docId -> SyncState.SYNCED to docId },
+                onFailure = { SyncState.FAILED to null }
             )
         } else {
             Timber.w("RescuerViewModel: sin ubicación, víctima no sincronizada")
+            SyncState.NO_LOCATION to null
+        }
+        _uiState.update { current ->
+            current.copy(localVictims = current.localVictims.map {
+                if (it.key == key) it.copy(sync = sync.first, sharedDocId = sync.second) else it
+            })
         }
     }
 
@@ -130,6 +178,11 @@ class RescuerViewModel @Inject constructor(
         super.onCleared()
         seismicReceiver.stopListening()
     }
+
+    companion object {
+        // 30 dB sobre el piso de ruido = barra llena
+        const val LEVEL_FULL_SCALE_DB = 30f
+    }
 }
 
 /**
@@ -138,6 +191,26 @@ class RescuerViewModel @Inject constructor(
 data class RescuerUiState(
     val isListening: Boolean = false,
     val currentSignalLevel: Float = 0f,
+    val signalHistory: List<Float> = emptyList(),    // 0-1, nivel real de los ultimos 4 s
+    val localVictims: List<LocalVictim> = emptyList(), // decodificadas en ESTE telefono (sin red)
     val detectedVictims: List<TriagePacketResult> = emptyList(),
     val sharedVictims: List<DetectedVictim> = emptyList()  // Mapa compartido Firestore
+)
+
+/** Estado de la subida de una victima local al mapa compartido. */
+enum class SyncState { PENDING, SYNCED, FAILED, NO_LOCATION }
+
+/**
+ * Victima decodificada por el geofono de ESTE telefono (CRC-16 valido).
+ * Existe aunque no haya red: es la evidencia fisica, el mapa es secundario.
+ */
+data class LocalVictim(
+    val key: String,
+    val triage: com.banshee.android.core.triage.TriageResult,
+    val firstHeardAt: Long,
+    val lastHeardAt: Long,
+    val timesHeard: Int,
+    val snrDb: Double,
+    val sync: SyncState,
+    val sharedDocId: String? = null
 )

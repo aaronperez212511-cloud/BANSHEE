@@ -36,8 +36,8 @@ import com.banshee.android.ui.theme.BansheeSpacing
  *
  * Valida el pipeline DSP completo sin hardware, modelando la propagación
  * sísmica en escombros (atenuación por frecuencia, multitrayecto, ruido).
- * Demuestra visualmente que el CSS + filtro adaptado recupera la señal
- * incluso con SNR negativo, donde FSK convencional fallaría.
+ * Demuestra visualmente si el receptor OOK + Barker-13 + CRC-16 recupera la señal
+ * y a que profundidad deja de hacerlo para un SNR dado en la fuente.
  *
  * Tono técnico: controles de canal, retícula de métricas monoespaciadas y
  * gráfica de rendimiento, para análisis de ingeniería.
@@ -112,7 +112,7 @@ fun SimulationScreen(
             Slider(
                 value = noiseSnrDb,
                 onValueChange = { noiseSnrDb = it },
-                valueRange = -15f..6f,
+                valueRange = -15f..30f,
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 
@@ -139,7 +139,7 @@ fun SimulationScreen(
             )
             SecondaryButton(
                 text = stringResource(R.string.simulation_button_sweep),
-                onClick = { viewModel.runDepthSweep(hasRebarMesh) },
+                onClick = { viewModel.runDepthSweep(hasRebarMesh, noiseSnrDb.toDouble()) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Chart,
                 contentColor = BansheeGreen,

@@ -18,10 +18,11 @@ BANSHEE transforma smartphones Android comerciales en **transcetores sísmicos i
 ## Principios de diseño del DSP
 
 1. **LRA como bocina sísmica** — el actuador resonante lineal (150–250 Hz) inyecta energía mecánica directamente en la estructura, evitando la pérdida de impedancia aérea del 99.9%
-2. **Chirp Spread Spectrum (CSS)** — barrido de frecuencia 100→250 Hz, resiliencia al multitrayecto y desvanecimiento en escombros
+2. **OOK sobre la resonancia del LRA** — cada símbolo es "vibra" o "silencio" (200 ms + 50 ms de guarda). El payload va en **Manchester** (1 = vibra+silencio, 0 = silencio+vibra) para que los datos nunca imiten al preámbulo. El LRA no puede barrer frecuencia con la API de Android en hardware común, así que NO se usa chirp/CSS
 3. **Código Barker-13** — preámbulo de sincronización con autocorrelación óptima, distinguible como "aguja en un pajar" sísmico
-4. **Acelerómetro MEMS como geófono** — presionado contra la estructura, actúa como sismógrafo de contacto aislado del ruido aéreo
-5. **Filtro adaptado + cross-correlación** — recupera señal con SNR negativo
+4. **Acelerómetro MEMS como geófono** — presionado contra la estructura, actúa como sismógrafo de contacto aislado del ruido aéreo. Muestrea a ~200 Hz (Nyquist 100 Hz): la resonancia del LRA llega aliasada, por eso se demodula por ENERGÍA
+5. **Detector de energía + CRC-16** — sincronía por Pearson con Barker-13, umbral medido en el propio preámbulo, y CRC-16 que descarta cualquier paquete mal leído
+6. **Un solo formato de trama** (`SeismicFrame`) y un solo receptor (`OokFrameReceiver`) para app y simulador: el simulador valida el mismo código que corre en el teléfono
 
 ## Árbol de triaje (modo víctima)
 
@@ -32,14 +33,14 @@ Interfaz: síntesis de voz + detección de golpes físicos (1 golpe = SÍ, 2 = N
 - Q4: ¿Puede mover extremidades?
 - Q5: ¿Hay otros cerca?
 
-Resultado: 3 bytes (prioridad RED/YELLOW/GREEN/BLACK + flags de estado)
+Resultado: 3 bytes (prioridad RED/YELLOW/GREEN/BLACK + flags de estado + timestamp de 14 bits) + CRC-16 en la trama
 
 ## Stack
 
 | Capa | Tecnología |
 |------|-----------|
 | Android UI | Kotlin, Jetpack Compose, Hilt |
-| DSP | Código propio (ChirpGenerator, BarkerCode, SeismicReceiver, LraTransmitter) |
+| DSP | Código propio (SeismicFrame, BarkerCode, LraTransmitter, OokFrameReceiver, SeismicReceiver) |
 | Servicios | ForegroundService, WakeLock, FCM |
 | Backend | Firebase Cloud Functions v2 (TypeScript) |
 | DB | Firestore |
@@ -56,10 +57,11 @@ Resultado: 3 bytes (prioridad RED/YELLOW/GREEN/BLACK + flags de estado)
 
 ## Archivos clave
 
-- `core/acoustic/ChirpGenerator.kt` — generador CSS
+- `core/acoustic/SeismicFrame.kt` — formato de trama (Barker-13 + datos + CRC-16), tiempos de símbolo
 - `core/acoustic/BarkerCode.kt` — preámbulo de sincronización
-- `core/acoustic/LraTransmitter.kt` — transmisor LRA
-- `core/seismic/SeismicReceiver.kt` — receptor geófono
+- `core/acoustic/LraTransmitter.kt` — transmisor LRA (OOK, temporización contra reloj monótono)
+- `core/seismic/OokFrameReceiver.kt` — receptor OOK en Kotlin puro (app y simulador)
+- `core/seismic/SeismicReceiver.kt` — puente acelerómetro → OokFrameReceiver
 - `core/triage/TriageEngine.kt` — árbol de triaje por voz + golpes
 - `service/BansheeBeaconService.kt` — ForegroundService modo baliza
 - `service/BansheeMessagingService.kt` — receptor FCM
@@ -68,5 +70,25 @@ Resultado: 3 bytes (prioridad RED/YELLOW/GREEN/BLACK + flags de estado)
 
 - **NO usar el altavoz** para transmisión sísmica — pérdida de 99.9% en interfaz aire/concreto
 - **NO usar FSK convencional** — la ISI en escombros la hace ininteligible
+- **NO afirmar chirp/CSS** en código, UI, docs ni video — el LRA no lo produce y el receptor de 200 Hz no lo vería
+- **NO mostrar triaje sin CRC-16 válido** — un paquete mal leído se descarta y se espera la siguiente trama
 - **NO desactivar el WakeLock** si el estado de la app es "alerta activa"
 - El `ForegroundService` debe iniciarse con `startForegroundService()` para garantizar operación en background
+
+## Principio inquebrantable: razonamiento progresivo evolutivo (NO MVP)
+
+Regla estricta que gobierna TODAS las decisiones del proyecto:
+
+- Queda **estrictamente prohibido** dirigir cualquier solucion hacia un "MVP" o version minima. La vision del proyecto NO es un MVP en ningun sentido.
+- Cuando aparezca un bug, un fallo o algo se rompa, **se resuelve en su raiz**. Prohibido parchear con atajos, placeholders o respuestas genericas.
+- Ante cada problema, el diseno debe **evolucionar hacia un resultado mejor**, no hacia lo minimo que "ya funciona".
+- Prohibido producir **datos genericos, asumidos o inventados** — sobre todo en la logica de seguridad de vida (triaje, deteccion de golpes, decodificacion). Si no hay evidencia real, el sistema repite/reintenta; nunca inventa.
+- Toda correccion se verifica con evidencia real (hardware fisico cuando aplique) antes de darse por buena.
+
+## Arquitectura de autenticacion (decision registrada)
+
+Patron: **anonimo primero + vinculacion opcional de credencial** (NO email-first, NO anonimo-solo).
+
+- **Base permanente:** autenticacion anonima de Firebase al instalar -> proteccion inmediata, cero friccion. NO es un atajo MVP: es el cimiento correcto incluso en produccion, coherente con que la victima no configura nada bajo escombros y "olvida que la app existe".
+- **Evolucion (feature propia):** vinculacion opcional y NO bloqueante de email/telefono via linkWithCredential, conservando el mismo UID y sus datos, para ganar recuperacion y continuidad entre dispositivos.
+- Razon: email/password no mejora la seguridad del modelo (las reglas de Firestore ya aislan por uid == userId) ni la funcion central (interseccion geografica + token FCM). Un muro de registro seria una regresion de diseno para una app de emergencia.

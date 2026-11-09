@@ -13,10 +13,11 @@ Especificación técnica completa del pipeline de transmisión/recepción sísmi
 **User Story:** Como víctima atrapada bajo escombros sin conectividad, quiero que mi teléfono transmita mi ubicación y estado de salud a través de los escombros de concreto para que los rescatistas puedan encontrarme.
 
 **Acceptance Criteria:**
-- [ ] El sistema usa `VibrationEffect.createWaveform()` (API 26+) para modular el LRA
-- [ ] La transmisión usa Chirp Spread Spectrum con barrido 100→250 Hz
-- [ ] El preámbulo Barker-13 precede cada paquete de datos
-- [ ] El paquete de triaje completo cabe en 3 bytes
+- [x] El sistema usa `VibrationEffect.createOneShot()` por símbolo (createWaveform se ignora en chips sin control de amplitud)
+- [x] La transmisión usa OOK sobre la resonancia del LRA: 200 ms vibra/silencio + 50 ms de guarda por símbolo
+- [x] El preámbulo Barker-13 precede cada paquete de datos
+- [x] El paquete de triaje cabe en 3 bytes, seguido de CRC-16/CCITT-FALSE, en Manchester (trama de 93 símbolos, 23.25 s)
+- [x] Cada símbolo se programa contra el reloj monótono (sin deriva acumulada)
 - [ ] La transmisión se repite cada 30 segundos (conservar batería)
 - [ ] El LRA se detiene inmediatamente al llamar `stopTransmission()`
 - [ ] NO se usa el altavoz bajo ninguna circunstancia para transmisión sísmica
@@ -26,10 +27,11 @@ Especificación técnica completa del pipeline de transmisión/recepción sísmi
 **User Story:** Como rescatista en la superficie con el teléfono apoyado sobre los escombros, quiero que mi dispositivo detecte señales sísmicas de víctimas enterradas y me muestre su estado de triaje.
 
 **Acceptance Criteria:**
-- [ ] El acelerómetro se muestrea a `SENSOR_DELAY_FASTEST` (~200 Hz)
-- [ ] El detector de Barker-13 identifica el inicio del paquete con correlación normalizada ≥ 0.65
-- [ ] El filtro adaptado CSS demodula el payload con SNR negativo
-- [ ] El resultado de triaje se decodifica correctamente desde los 3 bytes recibidos
+- [x] El acelerómetro se muestrea a 5000 µs (200 Hz); el receptor usa los timestamps del sensor, no el conteo de muestras
+- [x] El detector de Barker-13 identifica el inicio de la trama con Pearson ≥ 0.6 sobre la envolvente de energía
+- [x] El detector de energía OOK demodula el payload con umbral medido en el preámbulo
+- [x] Solo se acepta un paquete con CRC-16 válido; 10 min de ruido puro producen 0 paquetes (test JVM)
+- [ ] Verificar en hardware: resonancia real del LRA (log `LRA: resonancia=`) lejos de 200 Hz
 - [ ] El receptor muestra fuerza de señal (SNR estimado) en la UI
 
 ### R3 — Motor de Triaje Interactivo
@@ -75,46 +77,45 @@ Especificación técnica completa del pipeline de transmisión/recepción sísmi
 ```
 [TriageEngine] → TriageResult.toBytes() → [LraTransmitter]
                                                ↓
-                              BarkerCode.toVibrationSequence()
+                              SeismicFrame.symbols() (Barker-13 + datos + CRC-16)
                                                ↓
-                              ChirpGenerator.generateWaveform()
-                                               ↓
-                              VibrationEffect.createWaveform()
+                              createOneShot(200 ms) por símbolo "1"
                                                ↓
                                     LRA motor del dispositivo
                                                ↓
                               ~~~ ondas sísmicas en estructura ~~~
                                                ↓
-                                    Acelerómetro MEMS receptor
+                                    Acelerómetro MEMS receptor (200 Hz, aliasado)
                                                ↓
-                              [SeismicReceiver.CircularBuffer]
+                              SeismicReceiver → OokFrameReceiver.push()
                                                ↓
-                              BarkerCode.detect() → timestamp sync
+                              pasa-altos 5 Hz → energía por eje → bins de 25 ms
                                                ↓
-                              crossCorrelate(signal, chirpTemplate)
+                              sincronía Barker-13 (Pearson) → umbral del preámbulo
                                                ↓
-                              demodulatePayload() → TriageResult
+                              CRC-16 válido → TriageDecoder.decode() → TriageResult
 ```
 
-### Formato del paquete (3 bytes)
+### Formato del paquete (3 bytes + CRC-16)
 
 ```
-Byte 0: [conscious:1][breathing:1][chestPain:1][canMove:1][othersNearby:1][000]
+Byte 0: [000][conscious:1][breathing:1][chestPain:1][canMove:1][othersNearby:1]
 Byte 1: [priority:2][timestamp_hi:6]
-Byte 2: [timestamp_lo:8]
+Byte 2: [timestamp_lo:8]          (timestamp = segundos mod 16384)
+Byte 3-4: CRC-16/CCITT-FALSE de los bytes 0-2
 ```
 
 ---
 
 ## Tasks
 
-- [ ] T1: Implementar `ChirpGenerator.generateWaveform()` y validar con osciloscopio de audio
-- [ ] T2: Implementar `BarkerCode.toVibrationSequence()` y `BarkerCode.detect()`
-- [ ] T3: Implementar `LraTransmitter.transmitPacket()` y `transmitBeacon()`
-- [ ] T4: Implementar `SeismicReceiver` con buffer circular y pipeline de correlación
+- [x] T1: `SeismicFrame` (trama OOK + CRC-16) — reemplaza ChirpGenerator (el LRA no puede barrer frecuencia)
+- [x] T2: `BarkerCode` como constantes; la detección vive en `OokFrameReceiver`
+- [x] T3: `LraTransmitter.transmitPacket()` con OOK y temporización absoluta
+- [x] T4: `OokFrameReceiver` + `SeismicReceiver`; verificado en JVM con `PipelineSweepTest`
 - [ ] T5: Implementar `TriageEngine` con TTS + detección de golpes
 - [ ] T6: Implementar `BansheeBeaconService` (ForegroundService + WakeLock)
 - [ ] T7: Implementar `BansheeMessagingService` (FCM receiver)
 - [ ] T8: Test físico — transmisión LRA → recepción acelerómetro en tabla de madera
 - [ ] T9: Test físico — concreto sin malla de acero
-- [ ] T10: Test físico — concreto con malla de acero (jaula de Faraday sísmica)
+- [ ] T10: Test físico — concreto con malla de acero

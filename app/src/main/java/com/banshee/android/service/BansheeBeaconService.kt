@@ -193,12 +193,27 @@ class BansheeBeaconService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    // Bandera de idempotencia: shutdown() se invoca desde ACTION_STOP_BEACON
+    // y luego desde onDestroy() — sin guardia, la segunda llamada intenta
+    // liberar recursos ya liberados.
+    private var isShutdown = false
+
     private fun shutdown() {
+        if (isShutdown) return
+        isShutdown = true
+
         isTransmitting = false
         _transmittingState.value = false
         lraTransmitter.stopTransmission()
         triageEngine.shutdown()
-        wakeLock?.release()
+
+        // Liberar el WakeLock SOLO si sigue activo: release() sobre un lock
+        // ya liberado o expirado lanza "WakeLock under-locked".
+        // (El steering prohíbe liberarlo con alerta activa; aquí la baliza se
+        // está deteniendo, que es el único momento correcto para liberarlo.)
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+
         serviceScope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

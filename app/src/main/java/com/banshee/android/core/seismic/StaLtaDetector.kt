@@ -62,8 +62,10 @@ class StaLtaDetector(
     // Estado de disparo (histéresis para no re-disparar durante el mismo evento)
     private var triggered = false
 
-    // Durante el arranque, dejar estabilizar la LTA antes de permitir disparos
-    private val warmupSamples: Long = nLta.toLong()
+    // Warmup corto (1 s): la LTA exponencial converge rápido desde la primera
+    // muestra. Bloquear una LTA completa (3 s) dejaría ciegos los primeros
+    // golpes de una víctima que responde de inmediato.
+    private val warmupSamples: Long = (sampleRateHz * 1.0).toLong()
 
     /**
      * Procesa una muestra de aceleración y devuelve si se detectó el INICIO

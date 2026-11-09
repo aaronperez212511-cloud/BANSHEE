@@ -1,169 +1,129 @@
 package com.banshee.android.core.seismic
 
-import kotlin.math.exp
+import com.banshee.android.core.acoustic.SeismicFrame
+import kotlin.math.PI
 import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Simulador del canal de propagación sísmica en escombros.
+ * Simulador del canal sismico: lo que el acelerometro del rescatista mide
+ * cuando el LRA de la victima transmite una trama OOK a traves de escombros.
  *
- * Modela los tres fenómenos físicos irrefutables que degradan las ondas
- * mecánicas al atravesar medios porosos y heterogéneos (concreto, varilla,
- * vacíos), permitiendo validar el pipeline DSP de BANSHEE sin hardware:
+ * Modela la senal REAL del hardware, no una idealizada:
+ *   - El LRA vibra a su resonancia [lraResonanceHz] durante cada simbolo "1".
+ *   - El acelerometro muestrea a [sampleRate]. Se muestrea la senal tal cual,
+ *     asi que el aliasing ocurre igual que en el telefono.
+ *   - El LRA vibra en el plano del telefono (eje X); la gravedad esta en Z.
  *
- *   1. ATENUACIÓN DEPENDIENTE DE LA FRECUENCIA
- *      La atenuación en concreto crece casi exponencialmente con la frecuencia.
- *      A ~3 dB/m para las frecuencias bajas del LRA (100–250 Hz), mucho menor
- *      que los >30 dB/m que sufriría un tono de 3 kHz. Este modelo confirma
- *      por qué BANSHEE usa frecuencias bajas.
- *
- *   2. PROPAGACIÓN MULTITRAYECTO
- *      La pila de escombros genera miles de ecos solapados. Se modela como
- *      una respuesta al impulso con múltiples reflexiones atenuadas y
- *      retrasadas aleatoriamente.
- *
- *   3. RUIDO DE FONDO SÍSMICO
- *      Ruido gaussiano aditivo que simula la vibración ambiental de la zona
- *      de desastre (maquinaria, réplicas, movimiento de escombros).
- *
- * El objetivo es demostrar que el CSS + filtro adaptado recupera la señal
- * incluso con SNR negativo, donde FSK convencional fallaría por completo.
+ * Canal:
+ *   1. ATENUACION: coeficiente alpha(f) = f/100 dB/m, +6 dB con malla de acero.
+ *      Son coeficientes de MODELO pendientes de calibrar con la prueba fisica
+ *      (madera -> concreto -> concreto con malla). No son datos medidos.
+ *   2. MULTITRAYECTO: 8 ecos retrasados 1-20 muestras con ganancia decreciente.
+ *   3. RUIDO: piso ABSOLUTO por eje (sensor + vibracion ambiental). No depende
+ *      de la profundidad. [sourceSnrDb] es el SNR por muestra en contacto
+ *      directo (0 m); a mayor profundidad la senal baja y el ruido no.
  */
 class SeismicChannelSimulator(
     private val rubbleDepthMeters: Double = 5.0,
     private val hasRebarMesh: Boolean = false,
-    private val noiseSnrDb: Double = -6.0,
+    private val sourceSnrDb: Double = -6.0,
+    private val lraResonanceHz: Double = DEFAULT_LRA_RESONANCE_HZ,
+    private val sampleRate: Double = SeismicReceiver.SAMPLE_RATE,
+    private val echoCount: Int = 8,
     private val seed: Long = 42L
 ) {
 
+    companion object {
+        // Valor de modelo para el simulador. La resonancia real se registra en
+        // el log del transmisor (Vibrator.getResonantFrequency) y varia por modelo.
+        const val DEFAULT_LRA_RESONANCE_HZ = 175.0
+        const val GRAVITY = 9.81
+        private const val SOURCE_AMPLITUDE = 1.0
+    }
+
     private val rng = Random(seed)
 
+    val attenuationDb: Double
+        get() {
+            var db = (lraResonanceHz / 100.0) * rubbleDepthMeters
+            if (hasRebarMesh) db += 6.0  // dispersion en interfaces acero-concreto
+            return db
+        }
+
+    /** SNR por muestra que llega al receptor por el camino directo. */
+    val receivedSnrDb: Double get() = sourceSnrDb - attenuationDb
+
     /**
-     * Procesa una señal transmitida a través del canal sísmico simulado.
+     * Genera la grabacion del acelerometro para una trama.
      *
-     * @param transmittedSignal  Muestras de la señal del LRA (chirps + Barker)
-     * @param carrierFreqHz      Frecuencia central para el cálculo de atenuación
-     * @return Señal degradada tal como la recibiría el acelerómetro
+     * @param symbols Simbolos OOK de [SeismicFrame.symbols]
+     * @param leadInMs Silencio antes de la trama (el receptor ya escuchaba)
+     * @param tailMs   Silencio despues de la trama
      */
-    fun propagate(
-        transmittedSignal: DoubleArray,
-        carrierFreqHz: Double = 175.0
-    ): SimulationResult {
-        // 1. Atenuación dependiente de frecuencia y profundidad
-        val attenuatedSignal = applyFrequencyAttenuation(transmittedSignal, carrierFreqHz)
+    fun propagate(symbols: IntArray, leadInMs: Long = 2_000L, tailMs: Long = 2_000L): ChannelRecording {
+        val totalMs = leadInMs + symbols.size * SeismicFrame.SLOT_MS + tailMs
+        val n = (totalMs * sampleRate / 1000.0).toInt()
+        val phase = rng.nextDouble(0.0, 2 * PI)
 
-        // 2. Propagación multitrayecto (ecos)
-        val multipathSignal = applyMultipath(attenuatedSignal)
+        // 1. Senal del LRA en la fuente, muestreada (con aliasing real)
+        val source = DoubleArray(n) { i ->
+            val tMs = i * 1000.0 / sampleRate
+            val rel = tMs - leadInMs
+            if (rel < 0) return@DoubleArray 0.0
+            val slot = (rel / SeismicFrame.SLOT_MS).toInt()
+            if (slot >= symbols.size || symbols[slot] != 1) return@DoubleArray 0.0
+            val local = rel - slot * SeismicFrame.SLOT_MS
+            if (local >= SeismicFrame.SYMBOL_ON_MS) return@DoubleArray 0.0
+            SOURCE_AMPLITUDE * sin(2 * PI * lraResonanceHz * (tMs / 1000.0) + phase)
+        }
 
-        // 3. Ruido de fondo sísmico aditivo
-        val noisySignal = applyNoise(multipathSignal)
+        // 2. Atenuacion
+        val gain = 10.0.pow(-attenuationDb / 20.0)
+        val attenuated = DoubleArray(n) { source[it] * gain }
 
-        // Calcular métricas del canal
-        val signalPower = attenuatedSignal.map { it * it }.average()
-        val noisePower = noisySignal.indices
-            .map { (noisySignal[it] - (multipathSignal.getOrElse(it) { 0.0 })) }
-            .map { it * it }
-            .average()
-        val measuredSnr = if (noisePower > 0) 10 * Math.log10(signalPower / noisePower) else 0.0
+        // 3. Multitrayecto
+        val received = attenuated.copyOf()
+        for (echo in 1..echoCount) {
+            val delay = rng.nextInt(1, 20)
+            val g = 0.6 / echo * rng.nextDouble(0.5, 1.0)
+            for (i in 0 until n - delay) received[i + delay] += attenuated[i] * g
+        }
 
-        return SimulationResult(
-            degradedSignal = noisySignal,
-            attenuationDb = computeAttenuationDb(carrierFreqHz),
-            measuredSnrDb = measuredSnr,
-            carrierFreqHz = carrierFreqHz
+        // 4. Ruido absoluto por eje, referido a la potencia en la fuente
+        val sourcePower = SOURCE_AMPLITUDE * SOURCE_AMPLITUDE / 2.0
+        val sigma = sqrt(sourcePower / 10.0.pow(sourceSnrDb / 10.0))
+
+        val dtNs = (1e9 / sampleRate).toLong()
+        return ChannelRecording(
+            timestampsNs = LongArray(n) { it * dtNs },
+            ax = DoubleArray(n) { received[it] + gaussian() * sigma },
+            ay = DoubleArray(n) { gaussian() * sigma },
+            az = DoubleArray(n) { GRAVITY + gaussian() * sigma },
+            frameStartNs = leadInMs * 1_000_000L,
+            attenuationDb = attenuationDb,
+            receivedSnrDb = receivedSnrDb
         )
     }
 
-    /**
-     * Aplica atenuación exponencial dependiente de la frecuencia.
-     *
-     * Coeficiente de atenuación α(f) ≈ α0 * (f / f_ref)
-     * donde a 3 kHz α ≈ 3 dB/m, escalando linealmente con la frecuencia.
-     * El factor de malla de acero añade pérdida adicional por jaula de Faraday
-     * acústica (dispersión en las interfaces metal-concreto).
-     */
-    private fun applyFrequencyAttenuation(signal: DoubleArray, freqHz: Double): DoubleArray {
-        val attenuationDb = computeAttenuationDb(freqHz)
-        val linearGain = exp(-attenuationDb / 8.686)  // dB → factor lineal (20*log10 → neper)
-        return DoubleArray(signal.size) { signal[it] * linearGain }
-    }
-
-    /**
-     * Calcula la atenuación total en dB según frecuencia, profundidad y malla.
-     */
-    private fun computeAttenuationDb(freqHz: Double): Double {
-        // Coeficiente base: ~1 dB/m por cada 100 Hz en concreto denso
-        val alphaPerMeter = (freqHz / 100.0) * 1.0
-        var totalDb = alphaPerMeter * rubbleDepthMeters
-
-        // La malla de acero añade pérdida por dispersión en interfaces
-        if (hasRebarMesh) {
-            totalDb += 6.0  // ~6 dB adicionales por jaula de Faraday acústica
-        }
-
-        return totalDb
-    }
-
-    /**
-     * Simula la propagación multitrayecto: la señal llega como múltiples
-     * ecos solapados, retrasados y atenuados. El CSS es resiliente a esto
-     * porque el filtro adaptado colapsa la energía dispersa en un pico.
-     */
-    private fun applyMultipath(signal: DoubleArray): DoubleArray {
-        val numEchoes = 8
-        val output = signal.copyOf()
-
-        for (echo in 1..numEchoes) {
-            val delay = rng.nextInt(1, 20)              // retraso en muestras
-            val gain = 0.6 / echo * rng.nextDouble(0.5, 1.0)  // atenuación del eco
-            for (i in signal.indices) {
-                if (i + delay < output.size) {
-                    output[i + delay] += signal[i] * gain
-                }
-            }
-        }
-
-        return output
-    }
-
-    /**
-     * Añade ruido gaussiano de fondo para alcanzar el SNR objetivo.
-     */
-    private fun applyNoise(signal: DoubleArray): DoubleArray {
-        val signalPower = signal.map { it * it }.average().coerceAtLeast(1e-12)
-        val targetNoisePower = signalPower / Math.pow(10.0, noiseSnrDb / 10.0)
-        val noiseStdDev = sqrt(targetNoisePower)
-
-        return DoubleArray(signal.size) {
-            signal[it] + gaussianNoise() * noiseStdDev
-        }
-    }
-
-    /**
-     * Genera ruido gaussiano via transformada Box-Muller.
-     */
-    private fun gaussianNoise(): Double {
+    /** Ruido gaussiano via Box-Muller. */
+    private fun gaussian(): Double {
         val u1 = rng.nextDouble().coerceAtLeast(1e-12)
         val u2 = rng.nextDouble()
-        return sqrt(-2.0 * ln(u1)) * Math.cos(2.0 * Math.PI * u2)
+        return sqrt(-2.0 * ln(u1)) * kotlin.math.cos(2.0 * PI * u2)
     }
 }
 
-/**
- * Resultado de una simulación de propagación sísmica.
- */
-data class SimulationResult(
-    val degradedSignal: DoubleArray,
+/** Muestras del acelerometro simulado (mismas unidades que SensorEvent.values). */
+class ChannelRecording(
+    val timestampsNs: LongArray,
+    val ax: DoubleArray,
+    val ay: DoubleArray,
+    val az: DoubleArray,
+    val frameStartNs: Long,
     val attenuationDb: Double,
-    val measuredSnrDb: Double,
-    val carrierFreqHz: Double
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is SimulationResult) return false
-        return degradedSignal.contentEquals(other.degradedSignal)
-    }
-
-    override fun hashCode(): Int = degradedSignal.contentHashCode()
-}
+    val receivedSnrDb: Double
+)

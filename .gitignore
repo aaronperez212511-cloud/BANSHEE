@@ -41,3 +41,8 @@ Thumbs.db
 # NOTA IMPORTANTE para el hackathon:
 # El directorio .kiro/ NO está en .gitignore
 # según los requisitos de Kiroween 2026
+
+# Salida de depuracion local (no es fuente)
+diag_logcat.txt
+*-result.txt
+docs/demo/*.png

@@ -1,0 +1,118 @@
+package com.banshee.android
+
+import com.banshee.android.core.acoustic.SeismicFrame
+import com.banshee.android.core.seismic.OokFrameReceiver
+import com.banshee.android.core.seismic.PipelineSimulator
+import com.banshee.android.core.triage.TriagePriority
+import com.banshee.android.core.triage.TriageResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.random.Random
+
+/**
+ * Verificacion en JVM del pipeline OOK completo (trama -> canal -> receptor).
+ * El receptor es el mismo OokFrameReceiver que corre en el telefono.
+ *
+ * El SNR en la fuente y la resonancia del LRA son PARAMETROS barridos, no
+ * datos medidos: el resultado se lee como "si la fuente tiene X dB, se llega
+ * a Y m". Los valores reales salen de la prueba fisica.
+ */
+class PipelineSweepTest {
+
+    private val triage = TriageResult(
+        priority = TriagePriority.RED,
+        conscious = true, breathing = true, chestPain = true,
+        canMove = false, othersNearby = true,
+        timestamp = 1700000000000L
+    )
+
+    private val sim = PipelineSimulator()
+    private val trials = 5
+
+    /** Canal limpio: el pipeline debe recuperar el paquete exacto. */
+    @Test
+    fun cleanChannelDecodesExactly() {
+        val r = sim.simulate(triage, rubbleDepthMeters = 1.0, sourceSnrDb = 40.0, seed = 1L)
+        assertTrue("barker", r.barkerDetected)
+        assertTrue("crc", r.crcValid)
+        assertTrue("exacto", r.success)
+        assertEquals(TriagePriority.RED, r.decodedTriage!!.priority)
+        assertEquals(0.0, r.bitErrorRate, 0.0)
+    }
+
+    /** Solo ruido durante 10 minutos: cero paquetes aceptados. */
+    @Test
+    fun noiseOnlyNeverProducesAPacket() {
+        val rx = OokFrameReceiver()
+        val rng = Random(99)
+        val dtNs = 5_000_000L
+        var accepted = 0
+        var syncs = 0
+        for (i in 0 until 200 * 600) {
+            val frames = rx.push(i * dtNs, rng.nextGaussian(), rng.nextGaussian(), 9.81 + rng.nextGaussian())
+            syncs += frames.size
+            accepted += frames.count { it.data != null }
+        }
+        File("noise-only-result.txt").writeText("10 min de ruido: sincronias falsas=$syncs, paquetes aceptados=$accepted\n")
+        assertEquals(0, accepted)
+    }
+
+    @Test
+    fun ookSweep() {
+        val sb = StringBuilder()
+        var undetected = 0
+        sb.appendLine("Trama: Barker-13 + 24 bits + CRC-16 = ${SeismicFrame.TOTAL_SLOTS} slots de ${SeismicFrame.SLOT_MS} ms")
+        sb.appendLine("Exito = paquete EXACTO con CRC valido, en $trials intentos por punto")
+        sb.appendLine()
+
+        for (fr in listOf(150.0, 175.0, 200.0, 235.0)) {
+            for (src in listOf(-6.0, 0.0, 10.0, 20.0)) {
+                for (mesh in listOf(false, true)) {
+                    val line = StringBuilder()
+                    var maxDepth = 0
+                    for (depth in 1..15) {
+                        var ok = 0
+                        for (t in 0 until trials) {
+                            val r = sim.simulate(
+                                triage, rubbleDepthMeters = depth.toDouble(), hasRebarMesh = mesh,
+                                sourceSnrDb = src, lraResonanceHz = fr, seed = depth * 1000L + t
+                            )
+                            if (r.success) ok++
+                            if (r.undetectedError) undetected++
+                        }
+                        line.append(ok)
+                        if (ok == trials && depth == maxDepth + 1) maxDepth = depth
+                    }
+                    sb.appendLine(
+                        "f_r=${fr.toInt()}Hz fuente=${src.toInt()}dB malla=${if (mesh) "si" else "no"}  " +
+                            "exitos/m [1..15]=$line  profundidad 100%=${maxDepth}m"
+                    )
+                }
+            }
+            sb.appendLine()
+        }
+        sb.appendLine("Errores no detectados (paquete aceptado pero distinto): $undetected")
+        File("sweep-result.txt").writeText(sb.toString())
+        println(sb)
+        assertEquals("Un paquete falso aceptado es inaceptable", 0, undetected)
+    }
+
+    @Test
+    fun crcRejectsAnySingleBitError() {
+        val packet = SeismicFrame.buildPacket(triage.toBytes())
+        for (bit in 0 until packet.size * 8) {
+            val corrupted = packet.copyOf()
+            corrupted[bit / 8] = (corrupted[bit / 8].toInt() xor (0x80 ushr (bit % 8))).toByte()
+            assertNull("bit $bit", SeismicFrame.checkPacket(corrupted))
+        }
+    }
+
+    private fun Random.nextGaussian(): Double {
+        val u1 = nextDouble().coerceAtLeast(1e-12)
+        val u2 = nextDouble()
+        return kotlin.math.sqrt(-2.0 * kotlin.math.ln(u1)) * kotlin.math.cos(2.0 * Math.PI * u2)
+    }
+}

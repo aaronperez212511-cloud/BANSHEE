@@ -51,6 +51,11 @@ fun RescuerScreen(
     viewModel: RescuerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Victimas decodificadas aqui primero (funcionan sin red); del mapa compartido
+    // solo las que no subio este mismo telefono, para no duplicarlas.
+    val localDocIds = uiState.localVictims.mapNotNull { it.sharedDocId }.toSet()
+    val remoteVictims = uiState.sharedVictims.filter { it.id !in localDocIds }
+    val totalVictims = uiState.localVictims.size + remoteVictims.size
 
     // Micro-animación de entrada sobria del encabezado técnico
     var visible by remember { mutableStateOf(false) }
@@ -103,7 +108,7 @@ fun RescuerScreen(
 
         // Visualizador de señal sísmica
         SeismicSignalVisualizer(
-            signalLevel = uiState.currentSignalLevel,
+            history = uiState.signalHistory,
             isListening = uiState.isListening,
             modifier = Modifier
                 .fillMaxWidth()
@@ -146,7 +151,7 @@ fun RescuerScreen(
                 letterSpacing = 2.sp
             )
             Text(
-                text = stringResource(R.string.rescuer_detected_count, uiState.sharedVictims.size),
+                text = stringResource(R.string.rescuer_detected_count, totalVictims),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
@@ -155,7 +160,7 @@ fun RescuerScreen(
         Spacer(Modifier.height(BansheeSpacing.sm))
 
         // Lista priorizada de víctimas del mapa compartido
-        if (uiState.sharedVictims.isEmpty()) {
+        if (totalVictims == 0) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -177,7 +182,10 @@ fun RescuerScreen(
                 verticalArrangement = Arrangement.spacedBy(BansheeSpacing.sm),
                 modifier = Modifier.weight(1f)
             ) {
-                items(uiState.sharedVictims, key = { it.id }) { victim ->
+                items(uiState.localVictims, key = { it.key }) { local ->
+                    LocalVictimCard(local)
+                }
+                items(remoteVictims, key = { it.id }) { victim ->
                     VictimMapCard(
                         victim = victim,
                         onAdvanceStatus = {
@@ -275,11 +283,13 @@ private fun RescueStatusControl(status: String, onClick: () -> Unit) {
 }
 
 /**
- * Visualizador de osciloscopio sísmico — señal del acelerómetro en tiempo real.
+ * Nivel sismico en vivo: energia REAL del acelerometro en dB sobre el piso de
+ * ruido, un punto cada 25 ms (ultimos 4 s). Cada simbolo OOK de una baliza
+ * aparece como un escalon de 200 ms. No se dibuja ninguna onda sintetica.
  */
 @Composable
 fun SeismicSignalVisualizer(
-    signalLevel: Float,
+    history: List<Float>,
     isListening: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -288,31 +298,76 @@ fun SeismicSignalVisualizer(
     Canvas(modifier = modifier) {
         val width = size.width
         val height = size.height
-        val midY = height / 2f
+        val baseY = height * 0.95f
 
         drawLine(
             color = color.copy(alpha = 0.3f),
-            start = Offset(0f, midY),
-            end = Offset(width, midY),
+            start = Offset(0f, baseY),
+            end = Offset(width, baseY),
             strokeWidth = 1f
         )
 
-        if (isListening && signalLevel > 0f) {
-            val amplitude = (signalLevel * height * 0.4f).coerceAtMost(height * 0.45f)
-            val segments = 60
-            for (i in 0 until segments) {
-                val x1 = (i.toFloat() / segments) * width
-                val x2 = ((i + 1).toFloat() / segments) * width
-                val phase = (i.toFloat() / segments) * Math.PI * 8
-                val y1 = midY - amplitude * Math.sin(phase).toFloat()
-                val y2 = midY - amplitude * Math.sin(phase + Math.PI / segments * 8).toFloat()
+        if (isListening && history.isNotEmpty()) {
+            val n = com.banshee.android.core.seismic.SeismicReceiver.HISTORY_BINS
+            val step = width / n
+            val offset = n - history.size
+            for (i in history.indices) {
+                val x = (offset + i) * step
+                val top = baseY - history[i] * height * 0.9f
                 drawLine(
                     color = color,
-                    start = Offset(x1, y1),
-                    end = Offset(x2, y2),
-                    strokeWidth = 2f
+                    start = Offset(x, baseY),
+                    end = Offset(x, top),
+                    strokeWidth = step.coerceAtLeast(1f)
                 )
             }
         }
+    }
+}
+/**
+ * Victima decodificada por el geofono de ESTE telefono (CRC-16 valido).
+ * Se muestra aunque no haya red; indica si ya se compartio en el mapa.
+ */
+@Composable
+private fun LocalVictimCard(local: LocalVictim) {
+    val t = local.triage
+    val priorityColor = when (t.priority.name) {
+        "RED"    -> BansheeRed
+        "YELLOW" -> BansheeAmber
+        "GREEN"  -> BansheeGreen
+        "BLACK"  -> Color(0xFF8E8E93)
+        else     -> BansheeAmber
+    }
+    BansheeCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = priorityColor.copy(alpha = 0.15f)
+    ) {
+        PriorityChip(priority = t.priority.name)
+        Spacer(Modifier.height(BansheeSpacing.xs))
+        MetricRow(
+            label = stringResource(R.string.rescuer_metric_status),
+            value = if (t.conscious) stringResource(R.string.rescuer_status_conscious)
+                    else stringResource(R.string.rescuer_status_unresponsive)
+        )
+        MetricRow(
+            label = stringResource(R.string.rescuer_metric_snr),
+            value = if (local.snrDb.isNaN()) "-" else "${"%.1f".format(local.snrDb)} dB"
+        )
+        MetricRow(
+            label = stringResource(R.string.rescuer_local_heard_label),
+            value = stringResource(R.string.rescuer_local_heard_value, local.timesHeard)
+        )
+        Text(
+            text = stringResource(
+                when (local.sync) {
+                    SyncState.PENDING     -> R.string.rescuer_local_sync_pending
+                    SyncState.SYNCED      -> R.string.rescuer_local_sync_done
+                    SyncState.FAILED      -> R.string.rescuer_local_sync_failed
+                    SyncState.NO_LOCATION -> R.string.rescuer_local_sync_no_location
+                }
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
     }
 }

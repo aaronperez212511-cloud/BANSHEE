@@ -2,7 +2,7 @@
 
 > Write-up on how Kiro was used to build BANSHEE — Kiroween 2026, Resurrection category.
 
-BANSHEE is a two-repository system (`BANSHEE` — the Android app; `BANSHEE-OPS` — the cloud backend) that turns commodity Android phones into interactive seismic transceivers for disaster rescue. It resurrects 1970s acoustic modems, driving the phone's Linear Resonant Actuator (LRA) as a structure-borne seismic transmitter at 100–250 Hz, using Chirp Spread Spectrum and Barker-code synchronization, and receiving with the MEMS accelerometer as a contact geophone.
+BANSHEE is a two-repository system (`BANSHEE` — the Android app; `BANSHEE-OPS` — the cloud backend) that turns commodity Android phones into interactive seismic transceivers for disaster rescue. It resurrects 1970s acoustic modems, driving the phone's Linear Resonant Actuator (LRA) as a structure-borne seismic transmitter at 100–250 Hz, using on-off keying (OOK) at the actuator's own resonance, Barker-13 synchronization, a Manchester-coded payload and a CRC-16 check, and receiving with the MEMS accelerometer as a contact geophone.
 
 This document explains, honestly and specifically, how Kiro shaped that build.
 
@@ -14,7 +14,7 @@ We did not vibe-code BANSHEE. The physics came first, then the specs, then the c
 
 Before writing a line of Kotlin, we captured the full system as specs under `.kiro/specs/`:
 
-- **`banshee-core.md`** — the DSP pipeline and triage engine, written as requirements with explicit acceptance criteria. For example: *"The transmission uses Chirp Spread Spectrum with a 100→250 Hz sweep"*, *"The Barker-13 preamble is detected with normalized correlation ≥ 0.65"*, *"The complete triage packet fits in 3 bytes"*. Each requirement maps to a user story grounded in the real scenario (a victim buried under concrete with no network).
+- **`banshee-core.md`** — the DSP pipeline and triage engine, written as requirements with explicit acceptance criteria. For example: *"The transmission uses OOK at the LRA resonance, framed as Barker-13 + 3 data bytes + CRC-16, payload in Manchester"*, *"The Barker-13 preamble is detected with normalized correlation ≥ 0.65"*, *"The complete triage packet fits in 3 bytes"*. Each requirement maps to a user story grounded in the real scenario (a victim buried under concrete with no network).
 - **`banshee-ops-backend.md`** (in the BANSHEE-OPS repo) — the USGS monitoring agent, geographic intersection, and FCM dispatch, with acceptance criteria like *"FCM uses a data message (not a notification) with priority high to wake the app in Doze mode"*.
 
 The spec approach mattered most because BANSHEE is physics-constrained. A normal app can tolerate a vague requirement; here, "use the speaker" versus "use the LRA" is the difference between a working system and one that loses 99.9% of its energy at the air-concrete boundary. Writing acceptance criteria forced those physical decisions to be explicit and testable *before* implementation, so the code never drifted toward the easy-but-wrong path.
@@ -30,8 +30,9 @@ The single highest-leverage Kiro feature for this project was steering.
 `.kiro/steering/project.md` is an always-included steering file that encodes the **physical constraints of the system** as hard rules the agent must respect in every response:
 
 - Use the LRA via `VibrationEffect`, never the speaker, for seismic transmission.
-- Use CSS chirp + Barker, never conventional FSK (inter-symbol interference makes FSK unintelligible through rubble).
-- Chirp frequencies stay in the 100–250 Hz LRA band.
+- Use OOK + Barker-13 + CRC-16, never conventional FSK (inter-symbol interference makes FSK unintelligible through rubble). An earlier chirp (CSS) design was dropped after a root-cause review: the LRA cannot sweep frequency, and a 200 Hz accelerometer cannot see 100-250 Hz without aliasing.
+- The payload is Manchester-coded (1 = vibrate then silence, 0 = silence then vibrate). This came from a field log, not theory: on the NOTE 60, plain OOK data happened to contain a near-perfect Barker-13, and the receiver locked 17 symbols late. We compared the vibrator HAL log (sent bits) with the receiver log (read bits) to find it. With Manchester the payload never has more than two equal symbols in a row, so it cannot imitate the preamble. Each bit is decided by comparing its two halves, with no global threshold.
+- Only frame data with a valid CRC-16 may reach the rescuer UI.
 - The `ForegroundService` must start via `startForegroundService()` to survive backgrounding.
 - Comments in Spanish, identifiers in English (team convention).
 
@@ -43,11 +44,11 @@ The strategy that made the biggest difference: **treating steering as a physics 
 
 ## Agent hooks — an automated physics guardrail
 
-We built a hook at `.kiro/hooks/dsp-physics-check.json` that fires on every Kotlin/Java file save (`PostFileSave`, matcher `\.(kt|java)$`). It injects a verification prompt that checks the saved file against the five critical physical constraints: no speaker transmission, no FSK, WakeLock not released while an alert is active, `startForegroundService()` for service start, and chirp frequencies kept in 100–250 Hz.
+We built a hook at `.kiro/hooks/dsp-physics-check.json` that fires on every Kotlin/Java file save (`PostFileSave`, matcher `\.(kt|java)$`). It injects a verification prompt that checks the saved file against the five critical physical constraints: no speaker transmission, no FSK, WakeLock not released while an alert is active, `startForegroundService()` for service start, and no triage reaching the rescuer UI without a valid CRC-16.
 
 **The workflow this automated:** during a build session that touches dozens of files, it is easy for a constraint to slip — a convenience call to `startService()`, a stray mention of a 3 kHz tone copied from a generic audio example. The hook turned "remember the physics every time" into an automatic post-save review. In practice, every `.kt` file we wrote was checked the moment it was saved, and the response recorded an explicit pass/fail against each constraint. It caught the class of mistakes that are individually small but collectively fatal to a physics-based system.
 
-A second hook (`post-save-remind-test.json`) fires on DSP core files to remind us to log the field tests (wood → concrete → concrete-with-rebar) and to keep `FREQ_START_HZ`/`FREQ_END_HZ` within the LRA band.
+A second hook (`post-save-remind-test.json`) fires on DSP core files to remind us to log the field tests (wood → concrete → concrete-with-rebar) and to keep the frame format coming only from `SeismicFrame` (Barker-13 + Manchester + CRC-16) with `PipelineSweepTest` green.
 
 An early version of the guardrail hook used a `PreToolUse` trigger matching the write tools, which fired on *every* file write regardless of path. We corrected it to `PostFileSave` scoped to source files — a good example of iterating on hook configuration to match the real workflow instead of over-firing.
 
@@ -95,7 +96,7 @@ The honest summary: BANSHEE is a hard project because the physics are unforgivin
 
 Some engineering is deliberately *not* done, because it serves production rather than the demo:
 
-- **DSP in native C++ via NDK/JNI.** The current DSP is in Kotlin, which is fully functional at 200 Hz on modern devices. For production, moving the matched filter and 200 Hz sampling loop to native C++ would remove garbage-collection jitter. Documented, not built.
+- **DSP in native C++ via NDK/JNI.** The current DSP is in Kotlin, which is fully functional at 200 Hz on modern devices. For production, moving the OOK energy detector and 200 Hz sampling loop to native C++ would remove garbage-collection jitter. Documented, not built.
 - Hardware FIFO batching of the accelerometer for battery life under rubble.
 - Multi-region disaster recovery, CI/CD, and load testing for the backend.
 
