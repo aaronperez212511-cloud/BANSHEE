@@ -344,7 +344,7 @@ class FrameDecode(
     val payloadBits: IntArray,
     val data: ByteArray?,
     val snrDb: Double,
-    /** Energia de cada uno de los 53 slots en dB sobre el umbral de bit (>0 = "1"). */
+    /** Energia de cada uno de los [SeismicFrame.TOTAL_SLOTS] (93) slots en dB sobre el umbral de bit (>0 = "1"). */
     val slotDbOverThreshold: DoubleArray = DoubleArray(0),
     /** Peso medido de cada eje (x, y, z) en la decision. */
     val axisWeights: DoubleArray = DoubleArray(0)

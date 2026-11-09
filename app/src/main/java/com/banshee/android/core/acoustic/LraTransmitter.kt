@@ -36,7 +36,7 @@ import javax.inject.Singleton
  *
  * TEMPORIZACION: cada slot se programa contra el reloj monotono desde el inicio
  * de la trama. Encadenar delay() relativos acumula retraso (~1-2 ms por slot,
- * ~50-100 ms en 53 slots) y desalinea los ultimos bits en el receptor.
+ * ~90-180 ms en 93 slots) y desalinea los ultimos bits en el receptor.
  */
 @Singleton
 class LraTransmitter @Inject constructor(
