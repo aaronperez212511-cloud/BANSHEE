@@ -386,13 +386,13 @@ class TriageEngine @Inject constructor(
         }
 
         // Un golpe = UN evento STA/LTA (desde el disparo hasta el des-disparo)
-        // cuyo pico supera el piso absoluto TAP_MIN_DYNAMIC_G. Antes solo se
+        // cuyo pico supera el piso absoluto TAP_MIN_DYNAMIC_MS2. Antes solo se
         // miraba la muestra del flanco: si el disparo caia en la subida (p.ej.
         // 1.8) y el pico llegaba 1-2 muestras despues (8-9), el golpe se perdia
         // (visto en el NOTE 60, 9 nov 2026). La vibracion del altavoz TTS, la
         // voz o el temblor de mano no alcanzan el piso.
         if (!sample.isInEvent) eventCounted = false
-        if (sample.isInEvent && !eventCounted && dynamic >= TAP_MIN_DYNAMIC_G) {
+        if (sample.isInEvent && !eventCounted && dynamic >= TAP_MIN_DYNAMIC_MS2) {
             val now = System.currentTimeMillis()
             if (now - lastTapTime > TAP_DEBOUNCE_MS) {
                 eventCounted = true
@@ -534,13 +534,12 @@ class TriageEngine @Inject constructor(
             else -> null
         }
 
-        const val TAP_THRESHOLD_G      = 3.5   // g — umbral para contar golpe (ajustable en campo)
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
         const val TAP_TIMEOUT_MS       = 10_000L // 10s sin golpes → repite la pregunta (nunca asume)
         const val TAP_FEEDBACK_MS      = 60L    // Vibración corta de confirmación por golpe
         const val FEEDBACK_SETTLE_MS   = 100L   // Decaimiento del LRA tras la confirmación
-        const val TAP_MIN_DYNAMIC_G    = 2.0    // Piso absoluto del pico de un golpe, en m/s^2 (SensorEvent)
+        const val TAP_MIN_DYNAMIC_MS2  = 2.0    // Piso absoluto del pico de un golpe: 2.0 m/s² ≈ 0.2 g (SensorEvent)
         // Quita gravedad, offset del sensor y movimiento de la mano. Un golpe es
         // un impulso de pocos ms (energia hasta ~100 Hz); levantar o girar el
         // telefono es < 10 Hz y tarda 100+ ms en subir (visto en el NOTE 60:
