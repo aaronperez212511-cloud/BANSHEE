@@ -65,6 +65,15 @@ object TriageDecoder {
     }
 
     /**
+     * Paquete que puede mostrarse al rescatista y subirse a Firestore: debe
+     * decodificarse Y ser consistente. Un paquete contradictorio (p. ej. GREEN
+     * sin respirar) no salio de [TriageEngine]; mostrarlo seria dar por cierto
+     * un dato que el sistema no puede respaldar. null = descartar.
+     */
+    fun decodeForRescuer(bytes: ByteArray): TriageResult? =
+        decode(bytes)?.takeIf { isConsistent(it) }
+
+    /**
      * Valida la integridad básica de un paquete decodificado.
      * Un paquete con prioridad BLACK pero conscious=true es contradictorio.
      */

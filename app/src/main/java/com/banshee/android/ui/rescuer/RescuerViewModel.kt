@@ -74,10 +74,12 @@ class RescuerViewModel @Inject constructor(
             current.copy(detectedVictims = current.detectedVictims + packet)
         }
 
-        // Decodificar el paquete de triaje
-        val triage = TriageDecoder.decode(packet.rawBytes)
+        // Decodificar el paquete de triaje. Un paquete invalido o inconsistente
+        // se descarta ANTES de mostrarse o subirse (antes solo se registraba en
+        // el log y se mostraba igual). La baliza repite cada 30 s.
+        val triage = TriageDecoder.decodeForRescuer(packet.rawBytes)
         if (triage == null) {
-            Timber.w("RescuerViewModel: paquete inválido, no se puede decodificar")
+            Timber.w("RescuerViewModel: paquete inválido o inconsistente, descartado")
             return
         }
 
@@ -109,10 +111,6 @@ class RescuerViewModel @Inject constructor(
             current.copy(localVictims = listOf(updated) + current.localVictims.filter { it.key != key })
         }
         if (!isNew) return  // ya se intento compartir esta victima
-
-        if (!TriageDecoder.isConsistent(triage)) {
-            Timber.w("RescuerViewModel: paquete inconsistente — posible error de demodulación")
-        }
 
         // Obtener ubicación del rescatista (aproxima la de la víctima)
         val location = getRescuerLocation()

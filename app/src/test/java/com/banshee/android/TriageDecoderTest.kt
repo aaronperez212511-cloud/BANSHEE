@@ -36,4 +36,20 @@ class TriageDecoderTest {
         assertNull(TriageDecoder.decode(valid.copyOf(2)))
         assertNull(TriageDecoder.decode(valid + byteArrayOf(0)))
     }
+
+    /** D6: un paquete contradictorio no llega al rescatista ni a Firestore. */
+    @Test
+    fun inconsistentPacketNeverReachesRescuer() {
+        fun bytes(priority: TriagePriority, conscious: Boolean, breathing: Boolean) = TriageResult(
+            priority = priority, conscious = conscious, breathing = breathing,
+            chestPain = false, canMove = true, othersNearby = false,
+            timestamp = 1_700_000_000_000L
+        ).toBytes()
+
+        assertNull("GREEN inconsciente", TriageDecoder.decodeForRescuer(bytes(TriagePriority.GREEN, false, true)))
+        assertNull("GREEN sin respirar", TriageDecoder.decodeForRescuer(bytes(TriagePriority.GREEN, true, false)))
+        assertNotNull("RED consciente", TriageDecoder.decodeForRescuer(bytes(TriagePriority.RED, true, false)))
+        assertNotNull("GREEN valido", TriageDecoder.decodeForRescuer(bytes(TriagePriority.GREEN, true, true)))
+        assertNotNull("trama real", TriageDecoder.decodeForRescuer(valid))
+    }
 }
