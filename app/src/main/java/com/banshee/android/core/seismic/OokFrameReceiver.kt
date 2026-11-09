@@ -301,12 +301,16 @@ class OokFrameReceiver(
 
         // Manchester: bit 1 = [vibra, silencio]. Se decide por la mitad con mas
         // energia; no depende de un umbral global.
+        var missing = false
         val bits = IntArray(SeismicFrame.PAYLOAD_BITS) { i ->
             val first = combined(code.size + 2 * i)
             val second = combined(code.size + 2 * i + 1)
-            if (!first.isNaN() && !second.isNaN() && first > second) 1 else 0
+            if (first.isNaN() || second.isNaN()) { missing = true; 0 }  // 0 solo para el diagnostico
+            else if (first > second) 1 else 0
         }
-        val data = SeismicFrame.checkPacket(SeismicFrame.bitsToBytes(bits))
+        // Una mitad sin muestras (hueco del sensor) deja el bit sin evidencia.
+        // No se adivina: la trama se descarta y se espera la repeticion de 30 s.
+        val data = if (missing) null else SeismicFrame.checkPacket(SeismicFrame.bitsToBytes(bits))
         val snrDb = if (cOff > 0 && cOn > cOff) 10 * log10((cOn - cOff) / cOff) else Double.NaN
 
         // Energia de cada slot en dB relativo al umbral (diagnostico en campo)

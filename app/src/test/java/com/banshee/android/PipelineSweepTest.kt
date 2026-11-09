@@ -1,8 +1,10 @@
 package com.banshee.android
 
 import com.banshee.android.core.acoustic.SeismicFrame
+import com.banshee.android.core.seismic.FrameDecode
 import com.banshee.android.core.seismic.OokFrameReceiver
 import com.banshee.android.core.seismic.PipelineSimulator
+import com.banshee.android.core.seismic.SeismicChannelSimulator
 import com.banshee.android.core.triage.TriagePriority
 import com.banshee.android.core.triage.TriageResult
 import org.junit.Assert.assertEquals
@@ -108,6 +110,36 @@ class PipelineSweepTest {
             corrupted[bit / 8] = (corrupted[bit / 8].toInt() xor (0x80 ushr (bit % 8))).toByte()
             assertNull("bit $bit", SeismicFrame.checkPacket(corrupted))
         }
+    }
+
+    /**
+     * D7: si una mitad de un bit Manchester no tiene muestras (hueco del sensor),
+     * el bit no se adivina y la trama se descarta. Se quita el slot de un bit que
+     * vale 0: si el receptor adivinara 0, acertaria y la trama pasaria el CRC.
+     */
+    @Test
+    fun payloadSampleGapIsNeverGuessed() {
+        val data = triage.toBytes()
+        val bit = SeismicFrame.payloadBits(data).indexOfFirst { it == 0 }
+        val rec = SeismicChannelSimulator(rubbleDepthMeters = 1.0, sourceSnrDb = 40.0, seed = 1L)
+            .propagate(SeismicFrame.symbols(data))
+
+        // Primera mitad del bit: slot completo +-50 ms (los bordes son guardas o silencio)
+        val slotNs = SeismicFrame.SLOT_MS * 1_000_000L
+        val slotStart = rec.frameStartNs + (SeismicFrame.PREAMBLE.size + 2 * bit) * slotNs
+        val gapFrom = slotStart - 50_000_000L
+        val gapTo = slotStart + slotNs + 50_000_000L
+
+        val rx = OokFrameReceiver()
+        val frames = mutableListOf<FrameDecode>()
+        for (i in rec.timestampsNs.indices) {
+            val ts = rec.timestampsNs[i]
+            if (ts in gapFrom until gapTo) continue
+            frames += rx.push(ts, rec.ax[i], rec.ay[i], rec.az[i])
+        }
+
+        assertTrue("la trama debe sincronizar", frames.isNotEmpty())
+        assertTrue("una trama con hueco no puede aceptarse", frames.none { it.data != null })
     }
 
     private fun Random.nextGaussian(): Double {
