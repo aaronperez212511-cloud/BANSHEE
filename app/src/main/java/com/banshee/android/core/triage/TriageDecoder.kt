@@ -15,16 +15,24 @@ package com.banshee.android.core.triage
  */
 object TriageDecoder {
 
+    // Bits 5-7 del byte 0: libres en el formato actual.
+    // Si D1 (bandera "sin respuesta" en el bit 5) se aprueba, pasa a 0xC0.
+    private const val RESERVED_FLAGS_MASK = 0xE0
+
     /**
      * Decodifica un paquete de 3 bytes en un TriageResult.
      *
-     * @param bytes Paquete recibido (debe tener al menos 3 bytes)
-     * @return TriageResult reconstruido, o null si el paquete es inválido
+     * @param bytes Paquete recibido (exactamente 3 bytes)
+     * @return TriageResult reconstruido, o null si el paquete es inválido.
+     *         Nada se rellena con valores supuestos: lo que no se sabe leer se rechaza.
      */
     fun decode(bytes: ByteArray): TriageResult? {
-        if (bytes.size < 3) return null
+        if (bytes.size != 3) return null
 
         val flags = bytes[0].toInt() and 0xFF
+        // Bits 5-7 reservados: toBytes() siempre los deja en 0. Si llegan en 1,
+        // el paquete no salio de una baliza BANSHEE con este formato.
+        if (flags and RESERVED_FLAGS_MASK != 0) return null
         val byte1 = bytes[1].toInt() and 0xFF
         val byte2 = bytes[2].toInt() and 0xFF
 
@@ -37,8 +45,9 @@ object TriageDecoder {
 
         // Byte 1 — prioridad (2 bits altos) + timestamp comprimido
         val priorityCode = (byte1 ushr 6) and 0x03
+        // Prioridad desconocida = paquete invalido (antes se inventaba YELLOW)
         val priority = TriagePriority.entries.firstOrNull { it.code == priorityCode }
-            ?: TriagePriority.YELLOW
+            ?: return null
 
         // Timestamp comprimido (14 bits en segundos)
         val tsCompressed = ((byte1 and 0x3F) shl 8) or byte2
