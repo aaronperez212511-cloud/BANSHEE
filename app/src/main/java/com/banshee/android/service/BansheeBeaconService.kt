@@ -46,6 +46,10 @@ class BansheeBeaconService : Service() {
 
     private var triageResult: TriageResult? = null
     private var isTransmitting = false
+    // La baliza ya arranco en esta instancia: un segundo START (otro FCM, doble
+    // toque) no debe crear otro WakeLock, otro TTS ni un segundo triaje.
+    private var started = false
+    private var notificationText: String? = null  // texto de la notificacion visible
 
     override fun onCreate() {
         super.onCreate()
@@ -58,14 +62,22 @@ class BansheeBeaconService : Service() {
 
         return when (action) {
             ACTION_START_BEACON -> {
-                startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_alert_active)))
+                // startForeground va primero siempre: Android lo exige tras
+                // startForegroundService(). Si ya arranco, conserva el texto actual.
+                startForeground(NOTIFICATION_ID, buildNotification(
+                    notificationText ?: getString(R.string.notification_alert_active)))
+                if (started) return START_STICKY
+                started = true
                 acquireWakeLock()
                 initializeBeacon()
                 START_STICKY  // El OS reinicia el servicio si lo mata
             }
             ACTION_START_DEMO -> {
                 // Arranque idéntico a la baliza real: ForegroundService + WakeLock.
-                startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_demo_mode_active)))
+                startForeground(NOTIFICATION_ID, buildNotification(
+                    notificationText ?: getString(R.string.notification_demo_mode_active)))
+                if (started) return START_STICKY
+                started = true
                 acquireWakeLock()
                 initializeDemo()
                 START_STICKY
@@ -154,6 +166,8 @@ class BansheeBeaconService : Service() {
      * Esto es crítico para operar bajo escombros con la pantalla destruida.
      */
     private fun acquireWakeLock() {
+        // Un lock ya tomado se conserva: reemplazarlo dejaba el primero huerfano hasta 72 h
+        if (wakeLock?.isHeld == true) return
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
@@ -165,6 +179,7 @@ class BansheeBeaconService : Service() {
     }
 
     private fun buildNotification(text: String): Notification {
+        notificationText = text
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(text)

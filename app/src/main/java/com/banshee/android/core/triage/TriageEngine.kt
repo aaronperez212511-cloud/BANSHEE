@@ -97,12 +97,6 @@ class TriageEngine @Inject constructor(
     private var awaitingResponse = false
     private var isSpeaking = false        // true mientras el TTS reproduce voz
 
-    // Sesión del flujo de triaje: al iniciar un flujo nuevo se incrementa y
-    // todos los callbacks retardados (timeouts, ventana doble golpe) del flujo
-    // anterior quedan invalidados — evita flujos entrelazados si el servicio
-    // se activa dos veces.
-    private var triageSession = 0
-
     // Ficha de la PREGUNTA en curso. Cada espera de golpes la incrementa y
     // todos los temporizadores (asentamiento, timeout, ventana de decision)
     // solo actuan si su ficha sigue vigente. Sin esto, el timeout de 10 s de
@@ -139,6 +133,10 @@ class TriageEngine @Inject constructor(
      * Usa el idioma del dispositivo (i18n) con fallback a inglés si no hay voz.
      */
     fun initializeTts(onReady: () -> Unit) {
+        // Llamarlo de nuevo no duplica: se libera el TTS anterior y el listener
+        // del acelerometro se registra una sola vez.
+        tts?.shutdown()
+        ttsReady = false
         tts = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 // Seguir el idioma del dispositivo; si no hay voz instalada para
@@ -161,6 +159,7 @@ class TriageEngine @Inject constructor(
         }
         // 200 Hz explícitos (5000 µs) — el STA/LTA está calibrado para 200 Hz;
         // una tasa menor rompe la calibración del warmup y deja ciego el detector.
+        sensorManager.unregisterListener(this)
         sensorManager.registerListener(this, accelerometer, 5000)
     }
 
@@ -169,7 +168,7 @@ class TriageEngine @Inject constructor(
      * Reproduce el mensaje de orientación inicial y luego recorre el árbol de preguntas.
      */
     fun startTriageSequence(onComplete: (TriageResult) -> Unit) {
-        triageSession++              // invalida callbacks pendientes de flujos anteriores
+        cancelPreviousFlow()
         triageAnswers.clear()
         awaitingResponse = false
         tapCount = 0
@@ -179,6 +178,20 @@ class TriageEngine @Inject constructor(
         speak(context.getString(R.string.triage_intro)) {
             askQuestion(TriageQuestion.CONSCIOUS, onComplete)
         }
+    }
+
+    /**
+     * Un flujo nuevo anula el anterior: cancela el demo guionizado en curso e
+     * invalida sus temporizadores (asentamiento, timeout, ventana de decision),
+     * que solo actuan si su ficha sigue vigente. Sin esto, dos flujos podian
+     * correr entrelazados si el servicio se activaba dos veces.
+     */
+    private fun cancelPreviousFlow() {
+        scriptedScope.coroutineContext.cancelChildren()
+        questionToken++
+        decisionToken++
+        onResponseCallback = null
+        onRepeatCallback = null
     }
 
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
@@ -223,7 +236,7 @@ class TriageEngine @Inject constructor(
      * @param onComplete callback con el [TriageResult] final
      */
     fun startScriptedTriage(script: List<Boolean>, onComplete: (TriageResult) -> Unit) {
-        triageSession++              // invalida callbacks pendientes de flujos anteriores
+        cancelPreviousFlow()
         _triageState.value = TriageState.Active
         triageAnswers.clear()
         awaitingResponse = false
@@ -494,21 +507,18 @@ class TriageEngine @Inject constructor(
     }
 
     fun shutdown() {
-        scriptedScope.coroutineContext.cancelChildren()
         // Invalida todos los temporizadores y vuelve a Idle. Antes el estado
         // quedaba en Active/Completed tras detener la baliza: la pantalla seguia
         // "activa", ignoraba el toque largo del demo y el boton solo mandaba STOP.
-        triageSession++
-        questionToken++
-        decisionToken++
+        cancelPreviousFlow()
         awaitingResponse = false
         tapCount = 0
-        onResponseCallback = null
-        onRepeatCallback = null
         _triageState.value = TriageState.Idle
         _currentQuestion.value = null
         tts?.stop()
         tts?.shutdown()
+        tts = null
+        ttsReady = false  // speak() no debe usar un TTS ya liberado
         sensorManager.unregisterListener(this)
     }
 
