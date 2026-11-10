@@ -149,6 +149,10 @@ class SeismicChannelSimulator(
         // Tope elegido por el equipo, sin fuente medida. Ver KDoc de la clase.
         const val MAX_DISTANCE_M = 6.0
 
+        // Distancias del barrido de PipelineSweepTest (m). La pantalla del simulador usa la misma lista
+        // para derivar sus semillas, de modo que el mapa de casos reproduzca app/sweep-result.txt.
+        val SWEEP_DISTANCES_M = listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0, MAX_DISTANCE_M)
+
         // Extremo bajo de 1.0-1.7 N (ver lraForceN)
         const val DEFAULT_LRA_FORCE_N = 1.0
 

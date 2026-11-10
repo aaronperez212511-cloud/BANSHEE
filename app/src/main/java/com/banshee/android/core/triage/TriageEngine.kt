@@ -404,8 +404,7 @@ class TriageEngine @Inject constructor(
         // sensor (NOTE 60: ~1.07 m/s^2 de sobra) inflaba la LTA y ahogaba los
         // golpes. Un golpe = UN evento STA/LTA cuyo pico supera el piso absoluto
         // TAP_MIN_DYNAMIC_MS2. La voz del TTS no cuenta porque la escucha se cierra mientras
-        // habla. Con el piso en 0.25 el temblor de la mano ya puede contar: no hay medida
-        // de campo que diga lo contrario (pendiente de la próxima prueba).
+        // habla. La tasa de falsos golpes con el piso en 0.25 no se ha medido en campo.
         val tapped = tapDetector.process(
             event.timestamp,
             event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble()
@@ -583,6 +582,11 @@ class TriageEngine @Inject constructor(
             )
         }
 
+        // TIEMPOS DE DISENO, NO MEDIDOS: TAP_DEBOUNCE_MS, DOUBLE_TAP_WINDOW_MS, TAP_TIMEOUT_MS,
+        // TAP_FEEDBACK_MS, FEEDBACK_GAP_MS, FEEDBACK_LONG_MS, FEEDBACK_SETTLE_MS y
+        // SPEECH_SETTLE_MS. Son decisiones de diseno de commits anteriores. Falta probar con una
+        // persona a oscuras que distinga un pulso, dos pulsos y un pulso largo, y que dos golpes
+        // a 200-400 ms se lean como NO.
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
         const val TAP_TIMEOUT_MS       = 10_000L // 10s sin golpes → repite la pregunta (nunca asume)
@@ -590,19 +594,25 @@ class TriageEngine @Inject constructor(
         const val FEEDBACK_GAP_MS      = 120L   // Pausa entre los dos pulsos de NO
         const val FEEDBACK_LONG_MS     = 300L   // Pulso largo: no se entendió, se repite
         const val FEEDBACK_SETTLE_MS   = 100L   // Decaimiento del LRA tras la confirmación
-        // El vibrador del NOTE 60 arranca ~100-150 ms después de pedirlo
-        // (logcat 10 nov 2026 02:13:20: golpe a .374, vibración a .471-.512).
+        // El vibrador del NOTE 60 arranca ~100-150 ms después de pedirlo, según una sola
+        // observación (logcat 10 nov 2026 02:13:20: golpe a .374, vibración a .471-.512). El
+        // registro original no se conservó. Hace falta medirlo con más eventos y en cada teléfono.
         const val FEEDBACK_LATENCY_MS  = 150L
-        // Piso absoluto del pico de un golpe (m/s², señal tras el pasa-altos). Medido en el
-        // NOTE 60 (registros del 10 nov 2026): con el teléfono quieto (253 muestras) la señal
-        // tiene mediana 0.012, percentil 90 en 0.056 y percentil 99 en 0.505 (ese 1 % puede ser
-        // un golpe que cayó justo en la muestra); el fondo (LTA) tiene mediana 0.025.
-        // 10 eventos dispararon STA/LTA y no llegaron a 2.0: sus picos fueron 0.13 a 1.28 (el
-        // registro no distingue golpe suave de movimiento). Los 17 golpes contados pasaron de
-        // 2.0; su pico exacto no se registró. 0.25 es 10 veces el fondo mediano y 4.5 veces el
-        // percentil 90, y deja pasar 9 de esos 10 eventos (el de 0.13 no). Antes valía 2.0.
-        // Nada de esto prueba la tasa de falsos golpes en campo: se mide en la próxima prueba
-        // con las líneas "golpe ignorado" / "golpe detectado" del registro.
+        // Piso absoluto del pico de un golpe (m/s², señal tras el pasa-altos). Antes valía 2.0.
+        // Resultado del análisis de los registros del NOTE 60 del 10 nov 2026 (script:
+        // tools/analisis/umbral-golpe.js): con el teléfono quieto (253 muestras) la señal tuvo
+        // mediana 0.012, percentil 90 en 0.056 y percentil 99 en 0.505; el fondo (LTA) tuvo
+        // mediana 0.025. 10 eventos dispararon STA/LTA y no llegaron a 2.0, con picos de 0.13 a
+        // 1.28 (el registro no distingue golpe suave de movimiento). Los 17 golpes contados
+        // pasaron de 2.0; su pico exacto no se registró. 0.25 es 10 veces el fondo mediano y
+        // 4.5 veces el percentil 90, y deja pasar 9 de esos 10 eventos (el de 0.13 no).
+        // LIMITES: los registros originales no se conservaron (carpeta temporal borrada), así
+        // que esas cifras no se pueden reproducir hoy; su percentil 99 (0.505) queda por
+        // encima de 0.25. MEDICIÓN REPRODUCIBLE del 10 nov 2026 (tools/analisis/ruido-reposo.js,
+        // docs/evidencia/2026-11-10-mediciones.md): NOTE 60 quieto sobre la mesa y escuchando,
+        // 12 015 muestras a 5.005 ms, señal con mediana 0.0071, p99 0.0490 y máximo 0.0541; 0
+        // muestras llegaron a 0.25. Es reposo sobre una mesa, no una mano temblando, y la tasa
+        // de falsos golpes en campo sigue sin medirse.
         const val TAP_MIN_DYNAMIC_MS2  = 0.25
 
         /** Patrón de vibración (apagado, encendido, ...) de la confirmación de [answer]. */
@@ -611,10 +621,10 @@ class TriageEngine @Inject constructor(
             false -> longArrayOf(0, TAP_FEEDBACK_MS, FEEDBACK_GAP_MS, TAP_FEEDBACK_MS)
             null  -> longArrayOf(0, FEEDBACK_LONG_MS)
         }
-        // Quita gravedad, offset del sensor y movimiento de la mano. Un golpe es
-        // un impulso de pocos ms (energia hasta ~100 Hz); levantar o girar el
-        // telefono es < 10 Hz y tarda 100+ ms en subir (visto en el NOTE 60:
-        // "golpes" que eran el telefono moviendose). 15 Hz separa ambos.
+        // Quita gravedad, offset del sensor y movimiento lento. Los 15 Hz vienen del incidente
+        // 16 de .kiro/SESSION-STATE.md (9 nov 2026): en el NOTE 60 habia "golpes" que eran el
+        // telefono moviendose. Las frecuencias de un golpe y de un movimiento de mano no se
+        // han medido.
         const val TAP_HIGH_PASS_HZ     = 15.0
         const val SPEECH_SETTLE_MS     = 400L   // Asentamiento tras la locución TTS
 

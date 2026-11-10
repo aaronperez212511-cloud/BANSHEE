@@ -25,7 +25,8 @@ import javax.inject.Inject
  * barrido de PipelineSweepTest, para que la pantalla y app/sweep-result.txt
  * hablen de los mismos casos.
  *
- * Grosor de la madera: escenario (tabla comercial de 3/4" = 19 mm), sin fuente.
+ * Grosor de la madera: 19 mm es un ESCENARIO, no una medida. Es el valor de la madera de
+ * PipelineSweepTest; hay que sustituirlo por el grosor de la tabla que se use en la prueba.
  */
 enum class SimSurface(val plate: PlateMaterial, val thicknessM: Double) {
     WOOD_19MM(PlateMaterial.WOOD, 0.019),
@@ -35,10 +36,12 @@ enum class SimSurface(val plate: PlateMaterial, val thicknessM: Double) {
 }
 
 /**
- * Fuerza del motor (LRA) y ruido del acelerometro. Valores con fuente, los
- * mismos de PipelineSweepTest:
- *   - Tipico: 1.0 N (Boreas, extremo bajo) y 150 µg/√Hz (ST LIS3DSH).
- *   - Mejor:  1.7 N (Boreas, extremo alto) y 60 µg/√Hz (ST LSM6DSV, gama alta).
+ * Fuerza del motor (LRA) y ruido del acelerometro. Son valores de documentos de
+ * fabricantes de OTROS componentes, los mismos de PipelineSweepTest, no medidas de los
+ * telefonos de BANSHEE (el NOTE 60 monta un MiraMEMS acc_mir3da y el Realme RMX2195 un
+ * Kionix KX120, leidos con dumpsys sensorservice el 10 nov 2026):
+ *   - Referencia baja: 1.0 N (Boreas, extremo bajo) y 150 µg/√Hz (ST LIS3DSH).
+ *   - Referencia alta: 1.7 N (Boreas, extremo alto) y 60 µg/√Hz (ST LSM6DSV).
  */
 enum class SimSource(val forceN: Double, val noiseUg: Double, @StringRes val labelRes: Int) {
     TYPICAL(1.0, 150.0, R.string.simulation_source_typical),
@@ -81,7 +84,9 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
         chestPain = true,
         canMove = false,
         othersNearby = true,
-        timestamp = System.currentTimeMillis()
+        // Fijo, igual que en PipelineSweepTest: con el reloj los bits transmitidos cambiaban en
+        // cada ejecucion y el mapa no se podia reproducir ni comparar con app/sweep-result.txt.
+        timestamp = 1700000000000L
     )
 
     /**
@@ -138,7 +143,7 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
             val cells = withContext(Dispatchers.Default) {
                 SimSurface.entries.flatMap { surface ->
                     SIM_RESONANCES_HZ.map { fr ->
-                        val ok = (1..MAP_TRIALS).count { trial ->
+                        val ok = (0 until MAP_TRIALS).count { trial ->
                             simulator.simulate(
                                 triage = testTriage,
                                 horizontalDistanceMeters = horizontalDistanceMeters.toDouble(),
@@ -147,7 +152,7 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
                                 lraForceN = source.forceN,
                                 noiseDensityUgPerRtHz = source.noiseUg,
                                 lraResonanceHz = fr,
-                                seed = trial * 7919L
+                                seed = mapSeed(horizontalDistanceMeters, trial)
                             ).success
                         }
                         CaseResult(surface, fr, ok, MAP_TRIALS)
@@ -161,9 +166,27 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     }
 
     companion object {
-        /** Resonancias de LRA de telefono que cubre el barrido (Hz). */
+        /**
+         * Resonancias que cubre el mapa (Hz). Son las mismas de PipelineSweepTest; esa lista
+         * no tiene fuente documentada ni mide el motor de ningun telefono: 150-250 Hz es la
+         * banda de resonancia de un LRA segun el steering del proyecto, y 200 Hz es el caso
+         * en que el alias cae en 0 Hz.
+         */
         val SIM_RESONANCES_HZ = listOf(150.0, 175.0, 200.0, 235.0)
-        const val MAP_TRIALS = 3
+
+        /** Corridas por casilla: las mismas 5 de PipelineSweepTest ("5 intentos por punto"). */
+        const val MAP_TRIALS = 5
+
+        /**
+         * Semilla de la corrida [trial] (0 a MAP_TRIALS-1) a [distanceMeters]. Para las distancias
+         * del barrido es la misma formula de PipelineSweepTest (indice de la distancia * 1000 +
+         * intento), asi que la casilla reproduce app/sweep-result.txt. Para otras distancias (3 y
+         * 5 m) no hay referencia en el barrido: se usa una base propia que no choca con las suyas.
+         */
+        fun mapSeed(distanceMeters: Int, trial: Int): Long {
+            val i = SeismicChannelSimulator.SWEEP_DISTANCES_M.indexOf(distanceMeters.toDouble())
+            return (if (i >= 0) i else 100 + distanceMeters) * 1000L + trial
+        }
     }
 }
 

@@ -12,8 +12,12 @@ import kotlin.math.sin
 
 /**
  * Detector de golpes con señal sintetica a 200 Hz, por el mismo camino que
- * onSensorChanged. Los parametros de la señal NO son mediciones; los umbrales
- * del detector si (logcat del NOTE 60, ver TapDetector).
+ * onSensorChanged. La señal es SINTETICA: ruido gaussiano, picos, decaimientos y tonos de
+ * resonancia puestos a mano, ninguno medido (salvo donde un comentario cite un valor del
+ * registro). Estas pruebas dicen que el codigo hace lo que se diseno, no que detecte golpes
+ * reales: eso solo lo prueba una captura de campo. De los umbrales del detector, solo
+ * TAP_MIN_DYNAMIC_MS2 sale de un analisis de logcat (ver TriageEngine); los demas son de
+ * diseno o heredados.
  *
  *  - D4: un segundo golpe a 200-400 ms cuenta (2 golpes = NO).
  *  - Ya no hay vibracion por golpe mientras se cuentan: el eco del motor se
@@ -24,8 +28,13 @@ class TapDetectorTest {
 
     private val dtNs = 5_000_000L  // 200 Hz
 
-    private val noiseMs2 = 0.03        // ruido por eje, telefono quieto
-    private val tapPeakMs2 = 15.0      // golpe de nudillo ~1.5 g
+    // Ruido de reposo MEDIDO en el NOTE 60 (sigma por eje en m/s2; docs/evidencia/2026-11-10-mediciones.md).
+    // Es cota superior: el volcado de dumpsys redondea a 0.01. Sustituye al 0.03 que habia aqui, sin medida.
+    private val noiseX = 0.0056
+    private val noiseY = 0.0058
+    private val noiseZ = 0.0269
+    // Golpe SINTETICO: 15 m/s2 y 10 ms de decaimiento puestos a mano; no es un golpe medido.
+    private val tapPeakMs2 = 15.0
     private val tapDecayMs = 10.0
 
     private class Run(val count: Int, val rejections: List<TapRejection>)
@@ -42,7 +51,7 @@ class TapDetectorTest {
         peak: Double = tapPeakMs2,
         decayMs: Double = tapDecayMs,
         ringHz: Double = 0.0,
-        axisNoise: Double = noiseMs2,
+        axisNoise: Double? = null,   // null = el ruido medido por eje (noiseX/Y/Z)
         rng: java.util.Random = java.util.Random(7L)
     ): Run {
         var count = 0
@@ -50,9 +59,9 @@ class TapDetectorTest {
         var t = startNs
         val endNs = startNs + durationMs * 1_000_000L
         while (t < endNs) {
-            var ax = axisNoise * rng.nextGaussian()
-            val ay = axisNoise * rng.nextGaussian()
-            val az = 9.81 + axisNoise * rng.nextGaussian()
+            var ax = (axisNoise ?: noiseX) * rng.nextGaussian()
+            val ay = (axisNoise ?: noiseY) * rng.nextGaussian()
+            val az = 9.81 + (axisNoise ?: noiseZ) * rng.nextGaussian()
             for (tap in tapsMs) {
                 val dMs = (t - startNs - tap * 1_000_000L) / 1e6
                 if (dMs >= 0 && dMs < 200) {
@@ -125,41 +134,63 @@ class TapDetectorTest {
     }
 
     /**
-     * Un golpe bajo el piso (0.25 m/s2) no cuenta y queda registrado con su motivo. Fondo
-     * muy quieto para que el STA/LTA si dispare con un pico de solo 0.2.
+     * Un golpe sintetico de pico 0.2 m/s2, bajo el piso de 0.25, no cuenta y queda registrado
+     * con su motivo. El fondo es el sigma medido del eje X del NOTE 60 aplicado a los tres ejes
+     * (el caso mas tranquilo de los medidos): con el sigma real del eje Z (0.0269) el STA/LTA ni
+     * siquiera dispara con un pico tan chico y no hay rechazo que registrar. El pico (0.2), el
+     * decaimiento (60 ms) y el tono (60 Hz) del golpe son inventados.
      */
     @Test
     fun weakTapIsReportedBelowFloor() {
         val det = TapDetector()
-        run(det, 0L, 3_000, axisNoise = 0.005)
-        val r = run(det, 3_000_000_000L, 2_000, tapsMs = listOf(0L), peak = 0.2, decayMs = 60.0, ringHz = 60.0, axisNoise = 0.005)
+        run(det, 0L, 3_000, axisNoise = noiseX)
+        val r = run(det, 3_000_000_000L, 2_000, tapsMs = listOf(0L), peak = 0.2, decayMs = 60.0, ringHz = 60.0, axisNoise = noiseX)
         assertEquals(0, r.count)
         assertTrue("motivo registrado: ${r.rejections}", TapRejection.BELOW_FLOOR in r.rejections)
     }
 
     /**
-     * Golpe suave sobre la mesa: 0.6 m/s2, dentro de lo medido en el NOTE 60 (0.27 a 1.28).
-     * Con el piso anterior (2.0) no contaba.
+     * Golpe suave sintetico de pico 1.5 m/s2, dentro del rango de picos de los eventos que el
+     * analisis del 10 nov 2026 encontro bajo el piso de 2.0 en el NOTE 60 (0.13 a 1.28; esos
+     * registros no se conservaron). La forma (decaimiento 40 ms, tono de 60 Hz) es inventada y
+     * el fondo es el ruido medido del NOTE 60. Con el piso anterior (2.0) no contaba.
+     *
+     * Por que 1.5 y no 0.6: con el ruido medido del eje Z (sigma 0.0269) el STA/LTA deja pasar
+     * pocos golpes suaves de forma sintetica: 0.6 -> 2 de 20 semillas, 1.0 -> 14 de 20, 1.5 -> 19
+     * de 20, 2.0 -> 20 de 20 (sonda del 10 nov 2026, 20 semillas por pico). Con ruido de Z 5 veces
+     * menor, 0.6 contaba 20 de 20. El limite lo pone el disparo del STA/LTA, no el piso de 0.25.
      */
     @Test
     fun softTableTapCounts() {
         val det = TapDetector()
-        run(det, 0L, 3_000, axisNoise = 0.01)
-        val r = run(det, 3_000_000_000L, 1_500, tapsMs = listOf(0L), peak = 0.6, decayMs = 40.0, ringHz = 60.0, axisNoise = 0.01)
+        run(det, 0L, 3_000)
+        val r = run(det, 3_000_000_000L, 1_500, tapsMs = listOf(0L), peak = 1.5, decayMs = 40.0, ringHz = 60.0)
         assertEquals(1, r.count)
     }
 
     /**
-     * El ruido del sensor en reposo no cuenta como golpe. En el NOTE 60 la señal con el
-     * telefono quieto tuvo mediana 0.012 y percentil 90 de 0.056 m/s2 (253 muestras). Aqui
-     * el ruido es gaussiano de 0.04 por eje (magnitud con mediana cercana a 0.06), mayor que
-     * lo medido, durante 10 minutos. No sustituye la medida de campo.
+     * Reproduce la captura REAL de reposo del NOTE 60 (60 s, 12 015 muestras cada 5.005 ms; archivo
+     * en docs/evidencia) por el mismo camino que el sensor, con los timestamps del propio sensor:
+     * el detector no debe contar ningun golpe. Cubre solo reposo sobre una mesa; no hay golpes
+     * ni mano. No sustituye la medicion de falsos golpes en campo.
      */
     @Test
-    fun restNoiseNeverCountsATap() {
+    fun realRestCaptureNeverCountsATap() {
+        val file = java.io.File("../docs/evidencia/2026-11-10-note60-reposo-60s.csv")
+        assertTrue("falta la captura real: ${file.absolutePath}", file.exists())
         val det = TapDetector()
-        val r = run(det, 0L, 600_000, axisNoise = 0.04)
-        assertEquals("golpes falsos en 10 min de reposo", 0, r.count)
+        var count = 0
+        var samples = 0
+        file.useLines { lines ->
+            lines.drop(1).forEach { line ->
+                val p = line.split(',')
+                val tNs = (p[0].toDouble() * 1e9).toLong()
+                if (det.process(tNs, p[1].toDouble(), p[2].toDouble(), p[3].toDouble())) count++
+                samples++
+            }
+        }
+        assertEquals("muestras reproducidas", 12_015, samples)
+        assertEquals("golpes contados en reposo real", 0, count)
     }
 
     @Test

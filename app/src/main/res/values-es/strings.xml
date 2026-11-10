@@ -68,11 +68,11 @@
     <string name="simulation_surface_slab">Losa %d cm</string>
     <string name="simulation_frequency_label">Frecuencia del motor (resonancia del LRA)</string>
     <string name="simulation_source_label">Fuerza del motor y ruido del sensor</string>
-    <string name="simulation_source_typical">Típico (1.0 N, 150 µg/√Hz)</string>
-    <string name="simulation_source_best">Mejor (1.7 N, 60 µg/√Hz)</string>
+    <string name="simulation_source_typical">Referencia baja (1.0 N, 150 µg/√Hz)</string>
+    <string name="simulation_source_best">Referencia alta (1.7 N, 60 µg/√Hz)</string>
     <string name="simulation_button_map">Mapa de casos</string>
     <string name="simulation_map_title">QUÉ CASOS LLEGAN A %1$d m · %2$s</string>
-    <string name="simulation_map_legend">Verde = llega en todas las corridas · Ámbar = a veces · Rojo = nunca. Toca una casilla para elegirla. Madera 19 mm es un escenario sin medir.</string>
+    <string name="simulation_map_legend">Verde = llega en todas las corridas · Ámbar = a veces · Rojo = nunca. Toca una casilla para elegirla. Madera 19 mm es un escenario sin medir. Los valores de fuerza y ruido salen de documentos de fabricantes de otros componentes, no de este teléfono; el resultado es el modelo del simulador, no una medición de campo.</string>
     <string name="simulation_metric_case">Caso</string>
     <string name="simulation_button_run">Simular</string>
     <string name="simulation_button_sweep">Barrido</string>

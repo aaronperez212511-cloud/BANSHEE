@@ -26,7 +26,7 @@ data class TapRejectionEvent(val reason: TapRejection, val peakMs2: Double, val 
  *
  * FUNDAMENTO FISICO:
  *  1. Pasa-altos de 1 polo por eje ([highPassHz]): quita gravedad, offset del
- *     sensor y el movimiento lento de la mano (< 10 Hz).
+ *     sensor y todo movimiento por debajo de su frecuencia de corte.
  *  2. STA/LTA: el golpe se detecta por su contraste con el ruido de fondo, no
  *     por un umbral fijo en g. Un golpe = un evento STA/LTA cuyo pico supera
  *     el piso absoluto [minDynamicMs2].
@@ -43,9 +43,9 @@ data class TapRejectionEvent(val reason: TapRejection, val peakMs2: Double, val 
  * se da una vez, ya decidida la respuesta y con la escucha cerrada.
  *
  * Sin filtro de "telefono en movimiento": un intento (10 nov 2026) rechazo
- * golpes reales. Un golpe fuerte del NOTE 60 sobre la mesa queda > 1 m/s^2
- * ~100 ms (03:17:16), y varios golpes seguidos suben el fondo largo igual que
- * mover el telefono. Separar ambos casos necesita una prueba etiquetada.
+ * golpes reales. Un golpe fuerte del NOTE 60 sobre la mesa quedo > 1 m/s^2
+ * ~100 ms (03:17:16). Separar un golpe de mover el telefono necesita una
+ * prueba etiquetada (golpes y movimientos grabados por separado): no se ha hecho.
  *
  * El tiempo es el timestamp del sensor (ns, monotono). El reloj de pared
  * (System.currentTimeMillis) puede saltar hacia atras con una sincronia de
@@ -57,6 +57,9 @@ class TapDetector(
     private val minDynamicMs2: Double = TriageEngine.TAP_MIN_DYNAMIC_MS2,
     private val debounceMs: Long = TriageEngine.TAP_DEBOUNCE_MS
 ) {
+    // Ventanas STA/LTA y razones de disparo: valores heredados del commit 53b87eb (7 nov 2026,
+    // "STA/LTA recursive detector"). No hay medicion documentada que los respalde; se conservan
+    // sin cambio hasta medirlos con muestras crudas de golpes (ver REARM_SAMPLES).
     private val triggerRatio = 4.0
     private val staLta = StaLtaDetector(
         sampleRateHz = sampleRateHz,
@@ -206,9 +209,15 @@ class TapDetector(
 
     companion object {
         private const val NS_PER_MS = 1_000_000L
-        /** 4 muestras a 200 Hz = 20 ms bajo el piso: el golpe ya decayo. */
+
+        // PARAMETROS DE DISENO, NO MEDIDOS. Ningun registro del acelerometro a 200 Hz con
+        // golpes reales respalda estos dos numeros; se fijaron al escribir el detector.
+        // Medicion pendiente: grabar muestras crudas durante golpes sobre la mesa y sobre el
+        // telefono, y fijarlos con ellas (docs/investigacion-vibracion.md, paso 8 del §9).
+
+        /** Muestras seguidas bajo el piso para rearmar tras un golpe (4 a 200 Hz = 20 ms). */
         const val REARM_SAMPLES = 4
-        /** 12 muestras a 200 Hz = 60 ms de memoria del pico. */
+        /** Muestras de memoria del pico para juzgar un golpe suave (12 a 200 Hz = 60 ms). */
         const val RECENT_SAMPLES = 12
     }
 }
