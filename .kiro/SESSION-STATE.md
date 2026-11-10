@@ -421,3 +421,5 @@ SEGURIDAD/CONSENTIMIENTO (hallazgo, sin cambiar)
 - `firestore.rules` de BANSHEE-OPS deja leer `detected_victims` (con prioridad y respuestas de triaje) a cualquier usuario autenticado,
   y la autenticacion es anonima: cualquier instalacion de la app puede leer el estado de salud de las victimas. Esto contradice el
   plan de cuentas aparte para rescatistas. Decision pendiente del dueño; el modo rescatista hoy no exige ninguna cuenta.
+- Plan (10 nov): `docs/plan-cuentas-rescatista-y-reglas.md`. Es solo un plan: no se cambio codigo ni se desplego nada. Faltan las decisiones D1 a D6 del dueño
+  y saber que es "la carpeta de secretos" (no existe una con ese nombre en los repos; lo mas parecido es Secret Manager).
