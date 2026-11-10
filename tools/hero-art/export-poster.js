@@ -20,7 +20,7 @@ if (!inp || !out) { console.error('Uso: node export-poster.js <imagen.jpg> <sali
 // Píxeles de la imagen original (1568 x 875)
 const CROP = { x: 296, y: 80, w: 984, h: 714 };
 // Difuminado de los bordes, en píxeles de la imagen. El lateral es ancho arriba (ahí el fondo de la imagen es casi negro y debe fundirse con el de la app) y angosto en las filas del título, que llega casi de borde a borde. 'narrowFrom' y 'narrowSpan' dan la fila donde el lateral pasa de ancho a angosto.
-const FEATHER = { sideWide: 90, sideNarrow: 14, narrowFrom: 520, narrowSpan: 80, top: 26, bottom: 8 };
+const FEATHER = { sideWide: 150, sideNarrow: 14, narrowFrom: 520, narrowSpan: 80, top: 26, bottom: 8 };
 const BACKDROP = '#0B0320';   // color del fondo de la app, solo para la vista previa
 
 const edge = process.env.EDGE_PATH || [
