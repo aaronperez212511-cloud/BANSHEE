@@ -21,6 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.R
 import com.banshee.android.core.seismic.PipelineReport
+import com.banshee.android.core.seismic.SeismicChannelSimulator
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
 import com.banshee.android.ui.components.MetricRow
@@ -103,8 +104,9 @@ fun SimulationScreen(
             Slider(
                 value = distanceMeters,
                 onValueChange = { distanceMeters = it },
-                valueRange = 0f..15f,
-                steps = 14,
+                // Tope ~ un claro de losa; mas alla es extrapolacion (ver SeismicChannelSimulator)
+                valueRange = 0f..SeismicChannelSimulator.MAX_DISTANCE_M.toFloat(),
+                steps = SeismicChannelSimulator.MAX_DISTANCE_M.toInt() - 1,
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 

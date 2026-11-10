@@ -54,7 +54,8 @@ class PipelineSweepTest {
         Source("mejor(1.7N,60ug)", 1.7, 60.0)
     )
 
-    private val distances = listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
+    // Hasta MAX_DISTANCE_M (6 m): mas alla es extrapolacion de placa infinita sin validar
+    private val distances = listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0, SeismicChannelSimulator.MAX_DISTANCE_M)
 
     /**
      * La fisica del canal reproduce los numeros calculados a mano en

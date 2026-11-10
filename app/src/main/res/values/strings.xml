@@ -71,7 +71,7 @@
     <string name="simulation_metric_distance">Horizontal distance</string>
     <string name="simulation_metric_decoded_triage">Decoded triage</string>
     <string name="simulation_performance_curve">PERFORMANCE CURVE</string>
-    <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = horizontal distance (0–15 m)</string>
+    <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = horizontal distance (0–6 m; beyond is unvalidated extrapolation)</string>
 
     <!-- Triage questions -->
     <string name="triage_q_conscious">Can you hear me? Tap ONCE for YES, TWICE for NO.</string>

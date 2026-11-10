@@ -83,6 +83,14 @@ data class PlateMaterial(
  *   - [horizontalDistanceMeters] = distancia r sobre la losa entre el punto bajo
  *     el LRA y el receptor. r = 0 es "un telefono justo encima del otro".
  *
+ * Validez: el modelo es una placa INFINITA sin grietas (sin bordes, sin campo
+ * reverberante, sin perdidas en vigas o muros). En r = 0 vale, porque la movilidad
+ * de placa infinita es la movilidad media de punto de una placa finita. Una losa
+ * real termina cada pocos metros; por eso la UI y el barrido llegan solo hasta
+ * [MAX_DISTANCE_M]. Mas alla, el resultado es extrapolacion de placa infinita sin
+ * validar: no es una prediccion de campo. Aun dentro del tope falta el campo
+ * reverberante: medir en telefono.
+ *
  * Canal:
  *   1. ATENUACION = dispersion geometrica + perdida por material + grietas.
  *      Ver [attenuationDb].
@@ -136,6 +144,10 @@ class SeismicChannelSimulator(
         // registra en el log del transmisor (Vibrator.getResonantFrequency).
         const val DEFAULT_LRA_RESONANCE_HZ = 175.0
         const val GRAVITY = 9.81
+
+        // Tope de distancia horizontal de la UI y del barrido (m), ~ un claro de losa.
+        // Tope elegido por el equipo, sin fuente medida. Ver KDoc de la clase.
+        const val MAX_DISTANCE_M = 6.0
 
         // Extremo bajo de 1.0-1.7 N (ver lraForceN)
         const val DEFAULT_LRA_FORCE_N = 1.0

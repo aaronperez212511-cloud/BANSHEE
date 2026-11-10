@@ -71,7 +71,7 @@
     <string name="simulation_metric_distance">Distancia horizontal</string>
     <string name="simulation_metric_decoded_triage">Triaje decodificado</string>
     <string name="simulation_performance_curve">CURVA DE RENDIMIENTO</string>
-    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–15 m)</string>
+    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–6 m; más allá es extrapolación sin validar)</string>
 
     <!-- Triage questions -->
     <string name="triage_q_conscious">¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO.</string>
