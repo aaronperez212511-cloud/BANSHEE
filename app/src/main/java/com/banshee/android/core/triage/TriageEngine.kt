@@ -88,7 +88,7 @@ class TriageEngine @Inject constructor(
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
 
-    // Detector de golpes (pasa-altos + STA/LTA + telefono quieto), Kotlin puro.
+    // Detector de golpes (pasa-altos + STA/LTA + rearme), Kotlin puro.
     // El motor no vibra mientras se cuentan golpes: la confirmacion se da una
     // vez, ya decidida la respuesta y con la escucha cerrada.
     private val tapDetector = TapDetector()
@@ -398,8 +398,8 @@ class TriageEngine @Inject constructor(
         if (!awaitingResponse || isSpeaking) return  // jamás escuchar mientras el TTS habla
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        // Pasa-altos por eje (TAP_HIGH_PASS_HZ) + STA/LTA + compuerta de
-        // telefono quieto, todo en TapDetector y con el timestamp
+        // Pasa-altos por eje (TAP_HIGH_PASS_HZ) + STA/LTA + rearme, todo en
+        // TapDetector y con el timestamp
         // del sensor. Antes se usaba |a| - 9.81: el error de calibracion del
         // sensor (NOTE 60: ~1.07 m/s^2 de sobra) inflaba la LTA y ahogaba los
         // golpes. Un golpe = UN evento STA/LTA cuyo pico supera el piso absoluto
@@ -592,9 +592,6 @@ class TriageEngine @Inject constructor(
         // (logcat 10 nov 2026 02:13:20: golpe a .374, vibración a .471-.512).
         const val FEEDBACK_LATENCY_MS  = 150L
         const val TAP_MIN_DYNAMIC_MS2  = 2.0    // Piso absoluto del pico de un golpe: 2.0 m/s² ≈ 0.2 g (SensorEvent)
-        // Fondo máximo (LTA del pasa-altos, m/s²) para aceptar un golpe: teléfono
-        // quieto. NOTE 60: quieto 0.04-0.14, en la mano 0.30-3.9 (ver TapDetector).
-        const val TAP_STILL_MAX_LTA_MS2 = 0.2
 
         /** Patrón de vibración (apagado, encendido, ...) de la confirmación de [answer]. */
         fun feedbackTimings(answer: Boolean?): LongArray = when (answer) {

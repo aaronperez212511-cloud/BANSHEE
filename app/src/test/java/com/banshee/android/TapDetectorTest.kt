@@ -18,7 +18,6 @@ import kotlin.math.sin
  *  - D4: un segundo golpe a 200-400 ms cuenta (2 golpes = NO).
  *  - Ya no hay vibracion por golpe mientras se cuentan: el eco del motor se
  *    contaba como otro golpe y 1-2 golpes se leian como 3-4.
- *  - Telefono en la mano: un pico NO es un golpe.
  *  - Pregunta nueva: el golpe de quien responde rapido cuenta (sin 1 s sordo).
  */
 class TapDetectorTest {
@@ -26,7 +25,6 @@ class TapDetectorTest {
     private val dtNs = 5_000_000L  // 200 Hz
 
     private val noiseMs2 = 0.03        // ruido por eje, telefono quieto
-    private val handMs2 = 0.8          // sacudida de la mano por eje, telefono en la mano
     private val tapPeakMs2 = 15.0      // golpe de nudillo ~1.5 g
     private val tapDecayMs = 10.0
 
@@ -94,25 +92,15 @@ class TapDetectorTest {
     }
 
     /**
-     * Telefono en la mano: el fondo sube y un choque fuerte (~6 g, que SI
-     * dispara el STA/LTA) no avanza la pregunta.
+     * Golpe fuerte que sigue vibrando ~100 ms, como el del NOTE 60 sobre la
+     * mesa (10 nov 2026 03:17:16: pico 8 m/s^2, > 1 m/s^2 durante ~100 ms).
+     * Cuenta UNA vez: ni se rechaza por largo ni su cola cuenta como segundo.
      */
     @Test
-    fun peakWhileHandlingIsNotATap() {
+    fun longRingingTapCountsOnce() {
         val det = TapDetector()
         run(det, 0L, 3_000)
-        val r = run(det, 3_000_000_000L, 8_000, tapsMs = listOf(5_000L), peak = 60.0, axisNoise = handMs2)
-        assertEquals("golpes con el telefono en la mano", 0, r.count)
-        assertTrue("motivo registrado: ${r.rejections}", TapRejection.MOTION in r.rejections)
-    }
-
-    /** Tras soltarlo y dejarlo quieto, los golpes vuelven a contar. */
-    @Test
-    fun tapsCountAgainOnceStill() {
-        val det = TapDetector()
-        run(det, 0L, 3_000, axisNoise = handMs2)
-        run(det, 3_000_000_000L, 7_990)
-        val r = run(det, 10_990_000_000L, 1_010, tapsMs = listOf(10L))
+        val r = run(det, 3_000_000_000L, 1_500, tapsMs = listOf(0L), peak = 8.0, decayMs = 40.0, ringHz = 60.0)
         assertEquals(1, r.count)
     }
 
