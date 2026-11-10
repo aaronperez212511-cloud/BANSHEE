@@ -42,11 +42,17 @@ import kotlin.math.abs
  * y no requiere visión, precisión táctil ni conectividad.
  *
  * ÁRBOL DE DECISIONES DE TRIAJE (adaptado del protocolo START simplificado):
- *   Q1: ¿Puedes escucharme?                 → Si NO: modo silencioso
+ *   Q1: ¿Puedes escucharme?                 → 1 o 2 golpes = SÍ (quien golpea está consciente)
  *   Q2: ¿Puedes respirar sin dificultad?    → Estado respiratorio
  *   Q3: ¿Sientes dolor severo en el pecho?  → Posible trauma torácico
  *   Q4: ¿Puedes mover alguna extremidad?    → Movilidad
  *   Q5: ¿Estás solo o hay alguien contigo?  → Más víctimas cercanas
+ *
+ * Q1 no tiene NO (D3, decisión de Aaron): quien golpea dos veces para decir
+ * "no te escucho" sí escuchó, así que está consciente. Las cinco preguntas se
+ * hacen siempre, en orden, y ninguna viaja como `false` sin preguntarse.
+ * Si Q1 se queda sin golpes [NoResponsePacket.SILENT_ROUNDS] rondas seguidas,
+ * se avisa al servicio para que transmita el paquete "sin respuesta" (D1).
  *
  * Resultado → TriageResult (3 bits de prioridad + flags de estado)
  */
@@ -105,6 +111,14 @@ class TriageEngine @Inject constructor(
     // Se llama cuando los golpes no forman una respuesta valida (0 o 3+):
     // la pregunta se repite, nunca se adivina SÍ o NO.
     private var onRepeatCallback: (() -> Unit)? = null
+    // Pregunta a la que pertenecen los golpes que se están contando: Q1 decide
+    // distinto (1 o 2 golpes = SÍ) que el resto (1 = SÍ, 2 = NO).
+    private var tapQuestion: TriageQuestion? = null
+
+    // Rondas de Q1 sin golpes (D1) y a quién avisar cuando cambia si hay que
+    // transmitir "sin respuesta".
+    private var noResponseWatch = NoResponseWatch()
+    private var onNoResponseChanged: ((Boolean) -> Unit)? = null
 
     // Resultado de triaje acumulado
     private val triageAnswers = mutableMapOf<TriageQuestion, Boolean>()
@@ -150,9 +164,18 @@ class TriageEngine @Inject constructor(
     /**
      * Inicia la secuencia de triaje completa.
      * Reproduce el mensaje de orientación inicial y luego recorre el árbol de preguntas.
+     *
+     * @param onNoResponseChanged true cuando Q1 lleva [NoResponsePacket.SILENT_ROUNDS]
+     *        rondas seguidas sin golpes (hay que transmitir "sin respuesta");
+     *        false cuando la víctima por fin responde Q1 (hay que dejar de hacerlo).
+     * @param onComplete resultado real al terminar las cinco preguntas
      */
-    fun startTriageSequence(onComplete: (TriageResult) -> Unit) {
+    fun startTriageSequence(
+        onNoResponseChanged: (Boolean) -> Unit,
+        onComplete: (TriageResult) -> Unit
+    ) {
         cancelPreviousFlow()
+        this.onNoResponseChanged = onNoResponseChanged
         triageAnswers.clear()
         awaitingResponse = false
         tapCount = 0
@@ -176,27 +199,38 @@ class TriageEngine @Inject constructor(
         decisionToken++
         onResponseCallback = null
         onRepeatCallback = null
+        onNoResponseChanged = null
+        noResponseWatch = NoResponseWatch()
     }
 
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
         _currentQuestion.value = question
+        val isFirst = question == TriageQuestion.CONSCIOUS
         speak(context.getString(question.promptRes)) {
             awaitTapResponse(
+                question = question,
                 timeoutMs = TAP_TIMEOUT_MS,
                 onTimeout = {
                     // Nunca asumir: repetir la misma pregunta hasta obtener golpes reales
+                    if (isFirst) updateNoResponse(noResponseWatch.afterSilentRound())
+                    askQuestion(question, onComplete)
+                },
+                onAmbiguous = {
+                    // 3+ golpes: hubo golpes, pero no son respuesta. Se repite.
+                    if (isFirst) updateNoResponse(noResponseWatch.afterAmbiguousTaps())
                     askQuestion(question, onComplete)
                 }
             ) { answered ->
+                if (isFirst) updateNoResponse(noResponseWatch.afterAnswer())
                 triageAnswers[question] = answered
 
-                val nextQuestion = getNextQuestion(question, answered)
+                val nextQuestion = nextQuestion(question)
                 if (nextQuestion != null) {
                     askQuestion(nextQuestion, onComplete)
                 } else {
                     // Árbol completado — empaquetar resultado
                     _currentQuestion.value = null
-                    val result = buildTriageResult()
+                    val result = buildTriageResult(triageAnswers, System.currentTimeMillis())
                     _triageState.value = TriageState.Completed(result)
                     announceResult(result)
                     onComplete(result)
@@ -205,10 +239,20 @@ class TriageEngine @Inject constructor(
         }
     }
 
+    /** Guarda el nuevo estado de D1 y avisa al servicio solo si cambió si hay que transmitir. */
+    private fun updateNoResponse(next: NoResponseWatch) {
+        val wasSignaling = noResponseWatch.signaling
+        noResponseWatch = next
+        if (next.signaling != wasSignaling) {
+            Timber.i("TriageEngine: sin respuesta en Q1 -> transmitir=${next.signaling}")
+            onNoResponseChanged?.invoke(next.signaling)
+        }
+    }
+
     /**
      * Variante guionizada del triaje para el modo demo.
      *
-     * Recorre EXACTAMENTE el mismo árbol de decisiones ([getNextQuestion]) y
+     * Recorre EXACTAMENTE el mismo árbol de decisiones ([nextQuestion]) y
      * reutiliza [buildTriageResult]/[announceResult], pero en lugar de esperar
      * golpes físicos en el acelerómetro consume respuestas predefinidas del
      * [script] con tiempos realistas (locución de la pregunta + pausa antes de
@@ -255,12 +299,12 @@ class TriageEngine @Inject constructor(
             triageAnswers[question] = answered
             Timber.i("TriageEngine: respuesta guionizada=${if (answered) "SÍ" else "NO"} (pregunta ${question.name})")
 
-            val nextQuestion = getNextQuestion(question, answered)
+            val nextQuestion = nextQuestion(question)
             if (nextQuestion != null) {
                 runScriptedQuestion(nextQuestion, script, index + 1, onComplete)
             } else {
                 _currentQuestion.value = null
-                val result = buildTriageResult()
+                val result = buildTriageResult(triageAnswers, System.currentTimeMillis())
                 _triageState.value = TriageState.Completed(result)
                 announceResult(result)
                 onComplete(result)
@@ -277,11 +321,18 @@ class TriageEngine @Inject constructor(
      * a una víctima inconsciente como respondida y desperdiciaría tiempo de
      * rescate de quienes sí pueden ser salvados.
      */
-    private fun awaitTapResponse(timeoutMs: Long, onTimeout: () -> Unit, callback: (Boolean) -> Unit) {
+    private fun awaitTapResponse(
+        question: TriageQuestion,
+        timeoutMs: Long,
+        onTimeout: () -> Unit,
+        onAmbiguous: () -> Unit,
+        callback: (Boolean) -> Unit
+    ) {
         tapCount = 0
         awaitingResponse = false
         onResponseCallback = null
-        onRepeatCallback = onTimeout
+        onRepeatCallback = onAmbiguous
+        tapQuestion = question
         tapDetector.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
         val token = ++questionToken  // temporizadores de ESTA pregunta solamente
 
@@ -321,7 +372,8 @@ class TriageEngine @Inject constructor(
      * Esto permite captar el golpe de una víctima exhausta y rechazar vibración
      * ambiental continua (un camión pasando) que un umbral fijo confundiría.
      *
-     * Un golpe (flanco de disparo STA/LTA) = SÍ; dos golpes en la ventana = NO.
+     * Un golpe (flanco de disparo STA/LTA) = SÍ; dos golpes en la ventana = NO,
+     * salvo en Q1, donde ambos son SÍ ([decideAnswer]).
      */
     override fun onSensorChanged(event: SensorEvent) {
         if (!awaitingResponse || isSpeaking) return  // jamás escuchar mientras el TTS habla
@@ -360,7 +412,7 @@ class TriageEngine @Inject constructor(
         val decision = ++decisionToken
         mainHandler.postDelayed({
             if (awaitingResponse && token == questionToken && decision == decisionToken) {
-                val answer = decideTaps(tapCount)
+                val answer = tapQuestion?.let { decideAnswer(it, tapCount) }
                 Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
                 tapCount = 0
                 if (answer == null) {
@@ -389,41 +441,6 @@ class TriageEngine @Inject constructor(
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
-
-    private fun getNextQuestion(current: TriageQuestion, answer: Boolean): TriageQuestion? =
-        when (current) {
-            TriageQuestion.CONSCIOUS -> if (answer) TriageQuestion.BREATHING else null
-            TriageQuestion.BREATHING -> TriageQuestion.CHEST_PAIN
-            TriageQuestion.CHEST_PAIN -> TriageQuestion.CAN_MOVE
-            TriageQuestion.CAN_MOVE -> TriageQuestion.OTHERS_NEARBY
-            TriageQuestion.OTHERS_NEARBY -> null
-        }
-
-    private fun buildTriageResult(): TriageResult {
-        val conscious   = triageAnswers[TriageQuestion.CONSCIOUS] ?: false
-        val breathing   = triageAnswers[TriageQuestion.BREATHING] ?: false
-        val chestPain   = triageAnswers[TriageQuestion.CHEST_PAIN] ?: false
-        val canMove     = triageAnswers[TriageQuestion.CAN_MOVE] ?: false
-        val othersNearby = triageAnswers[TriageQuestion.OTHERS_NEARBY] ?: false
-
-        val priority = when {
-            !conscious                    -> TriagePriority.BLACK    // Sin respuesta
-            !breathing                    -> TriagePriority.RED      // Dificultad respiratoria
-            chestPain                     -> TriagePriority.RED      // Trauma torácico posible
-            !canMove                      -> TriagePriority.YELLOW   // Inmovilizado
-            else                          -> TriagePriority.GREEN    // Caminante
-        }
-
-        return TriageResult(
-            priority = priority,
-            conscious = conscious,
-            breathing = breathing,
-            chestPain = chestPain,
-            canMove = canMove,
-            othersNearby = othersNearby,
-            timestamp = System.currentTimeMillis()
-        )
-    }
 
     private fun announceResult(result: TriageResult) {
         val message = when (result.priority) {
@@ -482,6 +499,56 @@ class TriageEngine @Inject constructor(
             1 -> true
             2 -> false
             else -> null
+        }
+
+        /**
+         * Respuesta de UNA pregunta a partir de sus golpes (D3). En Q1
+         * (consciente) 1 o 2 golpes = SÍ: golpear ya prueba que escucha. En el
+         * resto, [decideTaps]. 0 o 3+ golpes = null: la pregunta se repite.
+         */
+        fun decideAnswer(question: TriageQuestion, count: Int): Boolean? =
+            if (question == TriageQuestion.CONSCIOUS) {
+                if (count == 1 || count == 2) true else null
+            } else {
+                decideTaps(count)
+            }
+
+        /**
+         * Siguiente pregunta. Las cinco se hacen siempre y en orden: Q1 ya no
+         * corta el árbol, así ninguna respuesta viaja sin haberse preguntado.
+         */
+        fun nextQuestion(current: TriageQuestion): TriageQuestion? =
+            TriageQuestion.entries.getOrNull(current.ordinal + 1)
+
+        /**
+         * Empaqueta las cinco respuestas. Exige las cinco: una respuesta que
+         * falta no se rellena con `false` (antes se leía "no respira" sin
+         * haberlo preguntado). Sin la rama BLACK: Q1 solo puede ser SÍ.
+         */
+        fun buildTriageResult(answers: Map<TriageQuestion, Boolean>, timestamp: Long): TriageResult {
+            fun answer(q: TriageQuestion) = requireNotNull(answers[q]) { "falta la respuesta de $q" }
+            val conscious    = answer(TriageQuestion.CONSCIOUS)
+            val breathing    = answer(TriageQuestion.BREATHING)
+            val chestPain    = answer(TriageQuestion.CHEST_PAIN)
+            val canMove      = answer(TriageQuestion.CAN_MOVE)
+            val othersNearby = answer(TriageQuestion.OTHERS_NEARBY)
+
+            val priority = when {
+                !breathing -> TriagePriority.RED      // Dificultad respiratoria
+                chestPain  -> TriagePriority.RED      // Trauma torácico posible
+                !canMove   -> TriagePriority.YELLOW   // Inmovilizado
+                else       -> TriagePriority.GREEN    // Caminante
+            }
+
+            return TriageResult(
+                priority = priority,
+                conscious = conscious,
+                breathing = breathing,
+                chestPain = chestPain,
+                canMove = canMove,
+                othersNearby = othersNearby,
+                timestamp = timestamp
+            )
         }
 
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe

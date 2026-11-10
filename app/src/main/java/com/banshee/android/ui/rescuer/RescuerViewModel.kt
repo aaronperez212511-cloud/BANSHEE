@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.banshee.android.core.seismic.SeismicReceiver
 import com.banshee.android.core.seismic.TriagePacketResult
+import com.banshee.android.core.triage.DecodedPacket
 import com.banshee.android.core.triage.TriageDecoder
 import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.data.firebase.VictimSyncRepository
@@ -77,8 +78,8 @@ class RescuerViewModel @Inject constructor(
         // Decodificar el paquete de triaje. Un paquete invalido o inconsistente
         // se descarta ANTES de mostrarse o subirse (antes solo se registraba en
         // el log y se mostraba igual). La baliza repite cada 30 s.
-        val triage = TriageDecoder.decodeForRescuer(packet.rawBytes)
-        if (triage == null) {
+        val decoded = TriageDecoder.decodeForRescuer(packet.rawBytes)
+        if (decoded == null) {
             Timber.w("RescuerViewModel: paquete inválido o inconsistente, descartado")
             return
         }
@@ -87,12 +88,13 @@ class RescuerViewModel @Inject constructor(
         // solo listaba el mapa de Firestore: sin red (o sin sesion: PERMISSION_DENIED,
         // NOTE 60 9 nov 2026) una trama decodificada con CRC valido no aparecia.
         // La baliza repite cada 30 s el MISMO paquete: se agrupa por sus bytes.
-        val key = packet.rawBytes.joinToString("") { "%02x".format(it) }
+        val key = victimKey(decoded, packet.rawBytes)
         val isNew = _uiState.value.localVictims.none { it.key == key }
         _uiState.update { current ->
             val existing = current.localVictims.firstOrNull { it.key == key }
             val updated = if (existing != null) {
                 existing.copy(
+                    packet = decoded,  // "sin respuesta": minutos al dia
                     lastHeardAt = packet.timestamp,
                     timesHeard = existing.timesHeard + 1,
                     snrDb = packet.signalStrength
@@ -100,7 +102,7 @@ class RescuerViewModel @Inject constructor(
             } else {
                 LocalVictim(
                     key = key,
-                    triage = triage,
+                    packet = decoded,
                     firstHeardAt = packet.timestamp,
                     lastHeardAt = packet.timestamp,
                     timesHeard = 1,
@@ -116,7 +118,7 @@ class RescuerViewModel @Inject constructor(
         val location = getRescuerLocation()
         val sync = if (location != null) {
             victimSync.reportVictim(
-                triage = triage,
+                packet = decoded,
                 rescuerLat = location.first,
                 rescuerLon = location.second,
                 signalSnrDb = packet.signalStrength
@@ -180,6 +182,18 @@ class RescuerViewModel @Inject constructor(
     companion object {
         // 30 dB sobre el piso de ruido = barra llena
         const val LEVEL_FULL_SCALE_DB = 30f
+
+        /**
+         * Clave para agrupar las repeticiones de una baliza. El triaje se repite
+         * idéntico: sus 3 bytes. "Sin respuesta" cambia los minutos cada vuelta,
+         * así que se agrupa por los bytes 1-2 (inicio de la alerta), que no cambian.
+         * shortcut: dos balizas cuya alerta empezó en el mismo segundo se juntan
+         * en una tarjeta; hace falta un id de baliza en el paquete para separarlas.
+         */
+        fun victimKey(decoded: DecodedPacket, rawBytes: ByteArray): String = when (decoded) {
+            is DecodedPacket.Triage -> rawBytes.joinToString("") { "%02x".format(it) }
+            is DecodedPacket.NoResponse -> "noresp-" + rawBytes.drop(1).joinToString("") { "%02x".format(it) }
+        }
     }
 }
 
@@ -204,7 +218,7 @@ enum class SyncState { PENDING, SYNCED, FAILED, NO_LOCATION }
  */
 data class LocalVictim(
     val key: String,
-    val triage: com.banshee.android.core.triage.TriageResult,
+    val packet: DecodedPacket,
     val firstHeardAt: Long,
     val lastHeardAt: Long,
     val timesHeard: Int,

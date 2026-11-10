@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.R
+import com.banshee.android.core.triage.DecodedPacket
+import com.banshee.android.core.triage.NoResponsePacket
 import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
@@ -29,8 +31,10 @@ import com.banshee.android.ui.components.MetricRow
 import com.banshee.android.ui.components.PriorityChip
 import com.banshee.android.ui.components.PrimaryButton
 import com.banshee.android.ui.components.RescueStatusChip
+import com.banshee.android.ui.components.StatusChip
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
+import com.banshee.android.ui.theme.BansheeNoResponse
 import com.banshee.android.ui.theme.BansheeRed
 import com.banshee.android.ui.theme.BansheeSpacing
 
@@ -182,7 +186,10 @@ fun RescuerScreen(
                 verticalArrangement = Arrangement.spacedBy(BansheeSpacing.sm),
                 modifier = Modifier.weight(1f)
             ) {
-                items(uiState.localVictims, key = { it.key }) { local ->
+                // Mismo orden que el mapa compartido (priorityCode descendente):
+                // "sin respuesta" (4) queda arriba de YELLOW y GREEN. Orden estable:
+                // dentro de cada código, la más reciente primero.
+                items(uiState.localVictims.sortedByDescending { it.packet.priorityCode }, key = { it.key }) { local ->
                     LocalVictimCard(local)
                 }
                 items(remoteVictims, key = { it.id }) { victim ->
@@ -212,6 +219,7 @@ private fun VictimMapCard(
         "YELLOW" -> BansheeAmber
         "GREEN"  -> BansheeGreen
         "BLACK"  -> Color(0xFF8E8E93)
+        NoResponsePacket.PRIORITY_NAME -> BansheeNoResponse
         else     -> BansheeAmber
     }
 
@@ -330,25 +338,43 @@ fun SeismicSignalVisualizer(
  */
 @Composable
 private fun LocalVictimCard(local: LocalVictim) {
-    val t = local.triage
-    val priorityColor = when (t.priority.name) {
-        "RED"    -> BansheeRed
-        "YELLOW" -> BansheeAmber
-        "GREEN"  -> BansheeGreen
-        "BLACK"  -> Color(0xFF8E8E93)
-        else     -> BansheeAmber
+    val packet = local.packet
+    val priorityColor = when (packet) {
+        is DecodedPacket.NoResponse -> BansheeNoResponse
+        is DecodedPacket.Triage -> when (packet.result.priority.name) {
+            "RED"    -> BansheeRed
+            "YELLOW" -> BansheeAmber
+            "GREEN"  -> BansheeGreen
+            "BLACK"  -> Color(0xFF8E8E93)
+            else     -> BansheeAmber
+        }
     }
     BansheeCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = priorityColor.copy(alpha = 0.15f)
     ) {
-        PriorityChip(priority = t.priority.name)
-        Spacer(Modifier.height(BansheeSpacing.xs))
-        MetricRow(
-            label = stringResource(R.string.rescuer_metric_status),
-            value = if (t.conscious) stringResource(R.string.rescuer_status_conscious)
-                    else stringResource(R.string.rescuer_status_unresponsive)
-        )
+        when (packet) {
+            is DecodedPacket.NoResponse -> {
+                // Minutos medidos por la baliza; 31 es el tope de 5 bits.
+                val minutes = if (packet.minutes >= NoResponsePacket.MAX_MINUTES) "${packet.minutes}+"
+                              else packet.minutes.toString()
+                StatusChip(
+                    label = stringResource(R.string.rescuer_no_response_minutes, minutes),
+                    color = BansheeNoResponse,
+                    icon = BansheeIcons.Alarm
+                )
+                // Sin respuesta no hay estado que mostrar: no se inventa.
+            }
+            is DecodedPacket.Triage -> {
+                PriorityChip(priority = packet.result.priority.name)
+                Spacer(Modifier.height(BansheeSpacing.xs))
+                MetricRow(
+                    label = stringResource(R.string.rescuer_metric_status),
+                    value = if (packet.result.conscious) stringResource(R.string.rescuer_status_conscious)
+                            else stringResource(R.string.rescuer_status_unresponsive)
+                )
+            }
+        }
         MetricRow(
             label = stringResource(R.string.rescuer_metric_snr),
             value = if (local.snrDb.isNaN()) "-" else "${"%.1f".format(local.snrDb)} dB"

@@ -43,6 +43,8 @@
     <string name="rescuer_metric_status">Status</string>
     <string name="rescuer_status_conscious">Conscious</string>
     <string name="rescuer_status_unresponsive">Unresponsive</string>
+    <!-- D1: the beacon heard no taps; %1$s = minutes measured since the alert ("31+" at the cap) -->
+    <string name="rescuer_no_response_minutes">NO RESPONSE · %1$s min ago</string>
     <string name="rescuer_metric_snr">SNR</string>
     <string name="rescuer_local_heard_label">Heard</string>
     <string name="rescuer_local_heard_value">%d times (this phone)</string>
@@ -74,7 +76,8 @@
     <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = horizontal distance (0–6 m; beyond is unvalidated extrapolation)</string>
 
     <!-- Triage questions -->
-    <string name="triage_q_conscious">Can you hear me? Tap ONCE for YES, TWICE for NO.</string>
+    <!-- D3: on this question 1 or 2 taps both count as YES; there is no NO. -->
+    <string name="triage_q_conscious">Can you hear me? If you can, tap the phone ONCE.</string>
     <string name="triage_q_breathing">Can you breathe without much difficulty? ONCE for YES, TWICE for NO.</string>
     <string name="triage_q_chest_pain">Do you feel strong chest pain? ONCE for YES, TWICE for NO.</string>
     <string name="triage_q_can_move">Can you move an arm or a leg? ONCE for YES, TWICE for NO.</string>
@@ -101,6 +104,7 @@
     <string name="priority_yellow_chip">MODERATE</string>
     <string name="priority_red_chip">CRITICAL</string>
     <string name="priority_black_chip">MAX CRITICAL</string>
+    <string name="priority_no_response_chip">NO RESPONSE</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCATED</string>

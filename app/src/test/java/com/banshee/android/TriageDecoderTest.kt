@@ -1,10 +1,14 @@
 package com.banshee.android
 
+import com.banshee.android.core.triage.DecodedPacket
+import com.banshee.android.core.triage.NoResponsePacket
 import com.banshee.android.core.triage.TriageDecoder
 import com.banshee.android.core.triage.TriagePriority
 import com.banshee.android.core.triage.TriageResult
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -19,15 +23,41 @@ class TriageDecoderTest {
         timestamp = 1_700_000_000_000L
     ).toBytes()
 
-    /** D10: los bits 5-7 del byte 0 estan reservados; si llegan en 1, el paquete no es nuestro. */
+    /** D10 + D1: los bits 6-7 del byte 0 estan reservados; si llegan en 1, el paquete no es nuestro. */
     @Test
     fun reservedFlagBitsRejectPacket() {
-        assertNotNull(TriageDecoder.decode(valid))
-        for (bit in 5..7) {
+        assertTrue(TriageDecoder.decode(valid) is DecodedPacket.Triage)
+        for (bit in 6..7) {
             val bytes = valid.copyOf()
             bytes[0] = (bytes[0].toInt() or (1 shl bit)).toByte()
             assertNull("bit $bit", TriageDecoder.decode(bytes))
         }
+        // Tambien con la bandera "sin respuesta" puesta
+        val noResponse = NoResponsePacket.toBytes(5, 1_700_000_000_000L)
+        noResponse[0] = (noResponse[0].toInt() or 0x40).toByte()
+        assertNull("sin respuesta + bit 6", TriageDecoder.decode(noResponse))
+    }
+
+    /** D1: el bit 5 es la bandera "sin respuesta"; sus bits 0-4 son los minutos. */
+    @Test
+    fun bit5IsNoResponseWithMinutes() {
+        val bytes = byteArrayOf((0x20 or 17).toByte(), 0x00, 0x00)
+        assertEquals(DecodedPacket.NoResponse(17), TriageDecoder.decode(bytes))
+    }
+
+    /** D1: en "sin respuesta" la prioridad se ignora; no se inventa ni se rechaza. */
+    @Test
+    fun noResponseIgnoresPriorityBits() {
+        val bytes = byteArrayOf((0x20 or 3).toByte(), 0xC0.toByte(), 0x00)
+        assertEquals(DecodedPacket.NoResponse(3), TriageDecoder.decode(bytes))
+    }
+
+    /** D1: "sin respuesta" llega al rescatista (no es un triaje que validar). */
+    @Test
+    fun noResponseReachesRescuer() {
+        val bytes = NoResponsePacket.toBytes(9, 1_700_000_000_000L)
+        assertEquals(DecodedPacket.NoResponse(9), TriageDecoder.decodeForRescuer(bytes))
+        assertEquals(NoResponsePacket.PRIORITY_CODE, TriageDecoder.decodeForRescuer(bytes)!!.priorityCode)
     }
 
     /** D10: el paquete mide exactamente 3 bytes; ni menos ni mas. */

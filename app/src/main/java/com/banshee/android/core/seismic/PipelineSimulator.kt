@@ -1,6 +1,7 @@
 package com.banshee.android.core.seismic
 
 import com.banshee.android.core.acoustic.SeismicFrame
+import com.banshee.android.core.triage.DecodedPacket
 import com.banshee.android.core.triage.TriageDecoder
 import com.banshee.android.core.triage.TriageResult
 import kotlin.math.abs
@@ -69,7 +70,7 @@ class PipelineSimulator {
 
         return PipelineReport(
             originalTriage = triage,
-            decodedTriage = acceptedData?.let { TriageDecoder.decode(it) },
+            decodedTriage = acceptedData?.let { (TriageDecoder.decode(it) as? DecodedPacket.Triage)?.result },
             barkerDetected = aligned != null,
             crcValid = acceptedData != null,
             success = success,

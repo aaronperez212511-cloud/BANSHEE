@@ -43,6 +43,8 @@
     <string name="rescuer_metric_status">Estado</string>
     <string name="rescuer_status_conscious">Consciente</string>
     <string name="rescuer_status_unresponsive">Sin respuesta</string>
+    <!-- D1: la baliza no recibió golpes; %1$s = minutos medidos desde la alerta ("31+" en el tope) -->
+    <string name="rescuer_no_response_minutes">SIN RESPUESTA · hace %1$s min</string>
     <string name="rescuer_metric_snr">SNR</string>
     <string name="rescuer_local_heard_label">Escuchada</string>
     <string name="rescuer_local_heard_value">%d veces (este teléfono)</string>
@@ -74,7 +76,8 @@
     <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–6 m; más allá es extrapolación sin validar)</string>
 
     <!-- Triage questions -->
-    <string name="triage_q_conscious">¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO.</string>
+    <!-- D3: en esta pregunta 1 o 2 golpes cuentan como SÍ; no hay NO. -->
+    <string name="triage_q_conscious">¿Puedes escucharme? Si me escuchas, golpea el teléfono UNA vez.</string>
     <string name="triage_q_breathing">¿Puedes respirar sin mucha dificultad? UNA vez SÍ, DOS veces NO.</string>
     <string name="triage_q_chest_pain">¿Sientes dolor fuerte en el pecho? UNA vez SÍ, DOS veces NO.</string>
     <string name="triage_q_can_move">¿Puedes mover algún brazo o pierna? UNA vez SÍ, DOS veces NO.</string>
@@ -101,6 +104,7 @@
     <string name="priority_yellow_chip">MODERADA</string>
     <string name="priority_red_chip">CRÍTICA</string>
     <string name="priority_black_chip">CRÍTICA MÁX.</string>
+    <string name="priority_no_response_chip">SIN RESPUESTA</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCALIZADA</string>
