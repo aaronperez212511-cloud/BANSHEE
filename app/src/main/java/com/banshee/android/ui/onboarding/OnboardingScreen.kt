@@ -3,42 +3,80 @@ package com.banshee.android.ui.onboarding
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.R
-import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
-import com.banshee.android.ui.components.PrimaryButton
-import com.banshee.android.ui.components.SecondaryButton
-import com.banshee.android.ui.theme.BansheeAmber
+import com.banshee.android.ui.components.BrandBackdrop
+import com.banshee.android.ui.components.BrandHero
+import com.banshee.android.ui.components.BrandSubtitle
+import com.banshee.android.ui.components.ModeButton
+import com.banshee.android.ui.components.ModeButtonStyle
 import com.banshee.android.ui.theme.BansheeGreen
-import com.banshee.android.ui.theme.BansheeRed
-import com.banshee.android.ui.theme.BansheeSpacing
+import com.banshee.android.ui.theme.BansheeInk
+import com.banshee.android.ui.theme.BansheeMuted
+import com.banshee.android.ui.theme.BansheeMutedDim
+import com.banshee.android.ui.theme.BansheeNight
+import com.banshee.android.ui.theme.BansheeOrange
+import com.banshee.android.ui.theme.BansheeOrangeHi
+import com.banshee.android.ui.theme.BansheeTheme
+import com.banshee.android.ui.theme.BansheeViolet
+import com.banshee.android.ui.theme.BansheeVioletHi
+import com.banshee.android.ui.theme.RajdhaniFamily
 
 /**
- * Pantalla de selección de modo al iniciar BANSHEE.
+ * Pantalla de inicio de BANSHEE (opción A "Cartel" de docs/diseno/): el cartel de
+ * la marca, el subtítulo y, debajo, el registro de protección y los dos modos.
  *
  * Modo Baliza  → la víctima activa la baliza sísmica (LRA transmisor)
  * Modo Rescatista → el rescatista escucha via acelerómetro MEMS (geófono)
  *
  * Tono emocional: esta es la primera pantalla que ve una persona en peligro o
- * un familiar que instala la app; el lenguaje es humano y tranquilizador, con
- * micro-animaciones de entrada sobrias que dan calma en vez de urgencia visual.
+ * un familiar que instala la app; el lenguaje es humano y tranquilizador. Toda la
+ * pantalla es fija: no hay entradas animadas, anillos que laten ni indicador
+ * giratorio (el registro en curso se dice con un ícono y texto).
  *
  * Incluye el registro del dispositivo en BANSHEE-OPS para recibir alertas
  * FCM automáticas cuando se detecta un sismo en la zona del usuario.
@@ -57,10 +95,6 @@ fun OnboardingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
-
-    // Dispara la animación de entrada una sola vez al componer la pantalla
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
 
     // Launcher para solicitar permisos de ubicación y notificaciones
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -103,219 +137,247 @@ fun OnboardingScreen(
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(BansheeSpacing.xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Encabezado — entrada suave con desvanecido y deslizamiento sobrio
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600)) +
-                    slideInVertically(tween(600)) { -it / 4 }
-            ) {
+    OnboardingContent(
+        state = state,
+        snackbarHost = snackbarHost,
+        // Bloquea el registro (que pide ubicación) hasta que el usuario acepte la
+        // política. Si aún no la aceptó, abre la pantalla de consentimiento en modo
+        // acción; al volver con aceptación se reanuda el registro.
+        onRegister = {
+            if (state.hasAcceptedPrivacy) launchRegistration() else onOpenConsent("action")
+        },
+        onOpenPolicy = { onOpenConsent("read") },
+        onBeaconMode = onBeaconMode,
+        onRescuerMode = onRescuerMode,
+        onSimulation = onSimulation
+    )
+}
+
+/** Contenido sin ViewModel ni permisos: es lo que se ve en las vistas previas. */
+@Composable
+internal fun OnboardingContent(
+    state: OnboardingState,
+    snackbarHost: SnackbarHostState,
+    onRegister: () -> Unit,
+    onOpenPolicy: () -> Unit,
+    onBeaconMode: () -> Unit,
+    onRescuerMode: () -> Unit,
+    onSimulation: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().background(BansheeNight)) {
+        BrandBackdrop()
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHost) },
+            containerColor = Color.Transparent
+        ) { padding ->
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // En pantallas altas el espacio sobrante se reparte entre los tres grupos;
+                // en las bajas el contenido se desplaza para que los botones sigan al alcance.
                 Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 48.dp)
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "BANSHEE",
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Black,
-                        color = BansheeRed,
-                        letterSpacing = 8.sp
-                    )
-                    Spacer(modifier = Modifier.height(BansheeSpacing.sm))
-                    Text(
-                        text = stringResource(R.string.onboarding_subtitle),
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
+                    // 1. Marca: cartel (globo, teléfono, título) y subtítulo
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BrandHero()
+                        BrandSubtitle(
+                            text = stringResource(R.string.onboarding_subtitle),
+                            modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp)
+                        )
+                    }
+
+                    // 2. Registro de protección y modos
+                    Column(
+                        modifier = Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        RegistrationRow(state = state, onRegister = onRegister)
+                        ModeButton(
+                            title = stringResource(R.string.onboarding_mode_beacon),
+                            hint = stringResource(R.string.onboarding_mode_beacon_hint),
+                            icon = BansheeIcons.Beacon,
+                            style = ModeButtonStyle.Filled,
+                            onClick = onBeaconMode
+                        )
+                        ModeButton(
+                            title = stringResource(R.string.onboarding_mode_rescuer),
+                            hint = stringResource(R.string.onboarding_mode_rescuer_hint),
+                            icon = BansheeIcons.Search,
+                            style = ModeButtonStyle.Outlined,
+                            onClick = onRescuerMode
+                        )
+                    }
+
+                    // 3. Simulación, privacidad y créditos
+                    HomeFooter(onSimulation = onSimulation, onOpenPolicy = onOpenPolicy)
                 }
-            }
-
-            // Estado del registro en BANSHEE-OPS
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600, delayMillis = 150))
-            ) {
-                RegistrationStatusCard(
-                    state = state,
-                    onRegister = {
-                        // Bloquea el registro (que pide ubicación) hasta que el
-                        // usuario acepte la política. Si aún no la aceptó, abre
-                        // la pantalla de consentimiento en modo acción; al
-                        // volver con aceptación se reanuda el registro.
-                        if (state.hasAcceptedPrivacy) {
-                            launchRegistration()
-                        } else {
-                            onOpenConsent("action")
-                        }
-                    },
-                    onOpenPolicy = { onOpenConsent("read") }
-                )
-            }
-
-            // Botones de modo
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600, delayMillis = 300)) +
-                    slideInVertically(tween(600, delayMillis = 300)) { it / 4 }
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(BansheeSpacing.md)
-                ) {
-                    PrimaryButton(
-                        text = stringResource(R.string.onboarding_mode_beacon),
-                        onClick = onBeaconMode,
-                        icon = BansheeIcons.Alarm,
-                        containerColor = BansheeRed,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
-                    )
-                    Text(
-                        stringResource(R.string.onboarding_mode_beacon_hint),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-
-                    Spacer(Modifier.height(BansheeSpacing.xs))
-
-                    SecondaryButton(
-                        text = stringResource(R.string.onboarding_mode_rescuer),
-                        onClick = onRescuerMode,
-                        icon = BansheeIcons.Search,
-                        contentColor = BansheeAmber,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
-                    )
-                    Text(
-                        stringResource(R.string.onboarding_mode_rescuer_hint),
-                        fontSize = 12.sp,
-                        color = BansheeAmber.copy(alpha = 0.7f)
-                    )
-                }
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                TextButton(onClick = onSimulation) {
-                    Icon(
-                        imageVector = BansheeIcons.Science,
-                        contentDescription = null,
-                        tint = BansheeGreen.copy(alpha = 0.8f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(BansheeSpacing.sm))
-                    Text(
-                        stringResource(R.string.onboarding_simulation),
-                        fontSize = 13.sp,
-                        color = BansheeGreen.copy(alpha = 0.8f)
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.onboarding_footer),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                    modifier = Modifier.padding(bottom = BansheeSpacing.md)
-                )
             }
         }
     }
 }
 
 /**
- * Tarjeta que muestra el estado del registro del dispositivo en BANSHEE-OPS.
+ * Estado del registro del dispositivo en BANSHEE-OPS, en una fila compacta:
+ * sin registrar (con botón), registrando o protegido.
  */
 @Composable
-private fun RegistrationStatusCard(
+private fun RegistrationRow(
     state: OnboardingState,
     onRegister: () -> Unit,
-    onOpenPolicy: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    BansheeCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = if (state.isRegistered)
-            BansheeGreen.copy(alpha = 0.15f)
-        else
-            MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            when {
-                state.isRegistered -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = BansheeIcons.Check,
-                            contentDescription = null,
-                            tint = BansheeGreen,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(BansheeSpacing.sm))
-                        Text(
-                            stringResource(R.string.onboarding_registered_title),
-                            color = BansheeGreen,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                    Spacer(Modifier.height(BansheeSpacing.xs))
-                    Text(
-                        stringResource(R.string.onboarding_registered_body),
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
-                state.isRegistering -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = BansheeAmber
-                    )
-                    Spacer(Modifier.height(BansheeSpacing.sm))
-                    Text(stringResource(R.string.onboarding_registering), fontSize = 12.sp)
-                }
-                else -> {
-                    Text(
-                        stringResource(R.string.onboarding_register_title),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        stringResource(R.string.onboarding_register_body),
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                    Spacer(Modifier.height(BansheeSpacing.md))
-                    PrimaryButton(
-                        text = stringResource(R.string.onboarding_register_action),
-                        onClick = onRegister,
-                        containerColor = BansheeAmber
-                    )
-                }
-            }
+    val shape = RoundedCornerShape(12.dp)
+    val registered = state.isRegistered
+    val border = if (registered) BansheeGreen.copy(alpha = 0.55f) else BansheeViolet.copy(alpha = 0.5f)
+    val fill = if (registered) BansheeGreen.copy(alpha = 0.12f) else Color(0xFF180830).copy(alpha = 0.62f)
 
-            // Enlace visible a la política de privacidad (modo solo lectura).
-            TextButton(onClick = onOpenPolicy) {
-                Text(
-                    stringResource(R.string.consent_onboarding_link),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .background(fill, shape)
+            .border(1.dp, border, shape)
+            .padding(start = 12.dp, top = 6.dp, end = 10.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        when {
+            registered -> {
+                Icon(BansheeIcons.Check, contentDescription = null, tint = BansheeGreen, modifier = Modifier.size(24.dp))
+                RegistrationText(
+                    title = stringResource(R.string.onboarding_registered_title),
+                    body = stringResource(R.string.onboarding_registered_body),
+                    titleColor = BansheeGreen,
+                    modifier = Modifier.weight(1f)
                 )
+            }
+            state.isRegistering -> {
+                // Ícono fijo: sin indicador giratorio, la interfaz no se anima
+                Icon(BansheeIcons.Wait, contentDescription = null, tint = BansheeOrange, modifier = Modifier.size(24.dp))
+                Text(
+                    text = stringResource(R.string.onboarding_registering),
+                    style = TextStyle(fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 14.5.sp),
+                    color = BansheeInk,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            else -> {
+                Icon(BansheeIcons.Shield, contentDescription = null, tint = BansheeVioletHi, modifier = Modifier.size(24.dp))
+                RegistrationText(
+                    title = stringResource(R.string.onboarding_register_title),
+                    body = stringResource(R.string.onboarding_register_body),
+                    titleColor = BansheeInk,
+                    modifier = Modifier.weight(1f)
+                )
+                PillButton(text = stringResource(R.string.onboarding_register_action), onClick = onRegister)
             }
         }
     }
+}
+
+@Composable
+private fun RegistrationText(title: String, body: String, titleColor: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            text = title,
+            style = TextStyle(fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 16.sp),
+            color = titleColor
+        )
+        Text(
+            text = body,
+            style = TextStyle(fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, lineHeight = 13.sp),
+            color = BansheeMuted
+        )
+    }
+}
+
+/** Botón en forma de píldora con contorno naranja. Mide al menos 48 dp de alto para el dedo. */
+@Composable
+private fun PillButton(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+        shape = RoundedCornerShape(percent = 50),
+        color = BansheeOrange.copy(alpha = 0.08f),
+        border = BorderStroke(1.3.dp, BansheeOrange)
+    ) {
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = text.uppercase(),
+                textAlign = TextAlign.Center,
+                color = BansheeOrangeHi,
+                style = TextStyle(
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    letterSpacing = 0.08.em
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeFooter(onSimulation: () -> Unit, onOpenPolicy: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)
+    ) {
+        TextButton(onClick = onSimulation) {
+            Icon(BansheeIcons.Science, contentDescription = null, tint = BansheeVioletHi, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.onboarding_simulation).uppercase(),
+                color = BansheeVioletHi,
+                style = TextStyle(fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.12.em)
+            )
+        }
+        TextButton(onClick = onOpenPolicy) {
+            Text(
+                text = stringResource(R.string.consent_onboarding_link),
+                color = BansheeMuted,
+                style = TextStyle(
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.06.em,
+                    textDecoration = TextDecoration.Underline
+                )
+            )
+        }
+        Text(
+            text = stringResource(R.string.onboarding_footer),
+            color = BansheeMutedDim,
+            textAlign = TextAlign.Center,
+            style = TextStyle(fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 0.06.em)
+        )
+    }
+}
+
+// ── Vistas previas (Android Studio) ──
+
+@Preview(name = "Inicio · sin registrar", widthDp = 360, heightDp = 780)
+@Composable
+private fun OnboardingPreview() = PreviewOf(OnboardingState())
+
+@Preview(name = "Inicio · registrando", widthDp = 360, heightDp = 780)
+@Composable
+private fun OnboardingRegisteringPreview() = PreviewOf(OnboardingState(isRegistering = true))
+
+@Preview(name = "Inicio · protegido", widthDp = 360, heightDp = 780)
+@Composable
+private fun OnboardingRegisteredPreview() = PreviewOf(OnboardingState(isRegistered = true))
+
+@Composable
+private fun PreviewOf(state: OnboardingState) = BansheeTheme {
+    OnboardingContent(
+        state = state,
+        snackbarHost = remember { SnackbarHostState() },
+        onRegister = {}, onOpenPolicy = {}, onBeaconMode = {}, onRescuerMode = {}, onSimulation = {}
+    )
 }

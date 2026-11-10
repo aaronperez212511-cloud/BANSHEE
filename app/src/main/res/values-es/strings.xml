@@ -3,7 +3,7 @@
     <string name="app_name">BANSHEE</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_subtitle">Sistema de Baliza Sísmica de Rescate</string>
+    <string name="onboarding_subtitle">Sistema mundial sísmico de rescate</string>
     <string name="onboarding_mode_beacon">MODO BALIZA</string>
     <string name="onboarding_mode_beacon_hint">Estoy atrapado — activar transmisión</string>
     <string name="onboarding_mode_rescuer">MODO RESCATISTA</string>

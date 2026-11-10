@@ -3,7 +3,7 @@
     <string name="app_name">BANSHEE</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_subtitle">Seismic Rescue Beacon System</string>
+    <string name="onboarding_subtitle">Global seismic rescue system</string>
     <string name="onboarding_mode_beacon">BEACON MODE</string>
     <string name="onboarding_mode_beacon_hint">I\'m trapped — activate transmission</string>
     <string name="onboarding_mode_rescuer">RESCUER MODE</string>
