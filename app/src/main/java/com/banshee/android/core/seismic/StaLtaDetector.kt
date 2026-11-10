@@ -129,7 +129,13 @@ class StaLtaDetector(
         this.lta = lta
         initialized = true
         triggered = false
+        // El fondo ya es conocido: no repetir el warmup aunque venga de reset()
+        if (sampleCount < warmupSamples) sampleCount = warmupSamples
     }
+
+    /** true cuando ya paso el warmup y un disparo cuenta. */
+    val isWarmedUp: Boolean
+        get() = sampleCount >= warmupSamples
 
     /**
      * Reinicia el detector. Útil al empezar una nueva pregunta de triaje.

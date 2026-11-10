@@ -88,12 +88,14 @@ class TriageEngine @Inject constructor(
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
 
-    // Detector de golpes (pasa-altos + STA/LTA + ventana ciega), Kotlin puro.
-    // Con vibrador, cada golpe contado abre una ventana ciega: la vibracion de
-    // confirmacion mas el decaimiento del LRA sacuden el mismo acelerometro.
-    private val tapDetector = TapDetector(
-        blindWindowMs = if (vibrator.hasVibrator()) TAP_FEEDBACK_MS + FEEDBACK_SETTLE_MS else 0L
-    )
+    // Detector de golpes (pasa-altos + STA/LTA + telefono quieto), Kotlin puro.
+    // El motor no vibra mientras se cuentan golpes: la confirmacion se da una
+    // vez, ya decidida la respuesta y con la escucha cerrada.
+    private val tapDetector = TapDetector()
+
+    // Reloj monotono (uptimeMillis) en que la ultima vibracion de confirmacion
+    // ya se apago. La escucha de la siguiente pregunta no abre antes.
+    private var feedbackQuietAtMs = 0L
 
     // Estado del detector de golpes
     private var awaitingResponse = false
@@ -189,6 +191,7 @@ class TriageEngine @Inject constructor(
         triageAnswers.clear()
         awaitingResponse = false
         tapCount = 0
+        tapDetector.resetBaseline()  // triaje nuevo: medir el fondo desde cero
         _triageState.value = TriageState.Active
 
         // Mensaje de orientación inicial
@@ -343,14 +346,20 @@ class TriageEngine @Inject constructor(
         onResponseCallback = null
         onRepeatCallback = onAmbiguous
         tapQuestion = question
-        tapDetector.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
+        tapDetector.reset()  // Pregunta nueva: sigue desde el fondo ya medido, sin warmup
         val token = ++questionToken  // temporizadores de ESTA pregunta solamente
 
         // Margen de asentamiento tras la locución: la vibración residual del
-        // altavoz en el chasis decae antes de abrir la ventana de escucha.
+        // altavoz en el chasis decae antes de abrir la ventana de escucha. Si
+        // la confirmacion de la respuesta anterior sigue sonando (p.ej. sin
+        // TTS), se espera a que se apague.
+        val settleMs = maxOf(
+            SPEECH_SETTLE_MS,
+            feedbackQuietAtMs - android.os.SystemClock.uptimeMillis()
+        )
         mainHandler.postDelayed({
             if (token == questionToken) awaitingResponse = true
-        }, SPEECH_SETTLE_MS)
+        }, settleMs)
 
         // Timeout sin golpes → repetir la pregunta (jamás asumir una respuesta).
         // Si hay golpes contados esperando la ventana de decision, no es un
@@ -362,7 +371,7 @@ class TriageEngine @Inject constructor(
                 Timber.d("TriageEngine: timeout sin golpes — repitiendo pregunta")
                 onTimeout()
             }
-        }, timeoutMs + SPEECH_SETTLE_MS)
+        }, timeoutMs + settleMs)
 
         onResponseCallback = { response ->
             awaitingResponse = false
@@ -389,8 +398,8 @@ class TriageEngine @Inject constructor(
         if (!awaitingResponse || isSpeaking) return  // jamás escuchar mientras el TTS habla
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        // Pasa-altos por eje (TAP_HIGH_PASS_HZ) + STA/LTA + ventana ciega de la
-        // vibracion de confirmacion, todo en TapDetector y con el timestamp
+        // Pasa-altos por eje (TAP_HIGH_PASS_HZ) + STA/LTA + compuerta de
+        // telefono quieto, todo en TapDetector y con el timestamp
         // del sensor. Antes se usaba |a| - 9.81: el error de calibracion del
         // sensor (NOTE 60: ~1.07 m/s^2 de sobra) inflaba la LTA y ahogaba los
         // golpes. Un golpe = UN evento STA/LTA cuyo pico supera el piso absoluto
@@ -399,6 +408,11 @@ class TriageEngine @Inject constructor(
             event.timestamp,
             event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble()
         )
+
+        // Evidencia de campo: cada evento que NO conto, con su motivo
+        tapDetector.lastRejection?.let { r ->
+            Timber.i("TriageEngine: golpe ignorado (${r.reason}) pico=${"%.2f".format(r.peakMs2)} fondo=${"%.3f".format(r.backgroundMs2)} m/s2")
+        }
 
         // DIAGNÓSTICO TEMPORAL: observar la señal real del acelerómetro en campo
         val sample = tapDetector.lastSample ?: return
@@ -414,7 +428,8 @@ class TriageEngine @Inject constructor(
         if (!tapped) return
         lastTapElapsedMs = android.os.SystemClock.elapsedRealtime()
         tapCount++
-        confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
+        // Sin vibracion aqui: el motor sacude el mismo acelerometro y su eco se
+        // contaba como otro golpe. La confirmacion va despues de decidir.
         Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
 
         // Decidir SÍ/NO DOUBLE_TAP_WINDOW_MS despues del ULTIMO golpe:
@@ -426,9 +441,11 @@ class TriageEngine @Inject constructor(
                 val answer = tapQuestion?.let { decideAnswer(it, tapCount) }
                 Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
                 tapCount = 0
+                // Cerrar la escucha ANTES de vibrar: la confirmacion no se oye a si misma
+                awaitingResponse = false
+                confirmDecisionFeedback(answer)
                 if (answer == null) {
                     // 3+ golpes no son ni SÍ ni NO: repetir la pregunta
-                    awaitingResponse = false
                     questionToken++  // invalida los temporizadores de esta espera
                     onRepeatCallback?.invoke()
                 } else {
@@ -439,16 +456,18 @@ class TriageEngine @Inject constructor(
     }
 
     /**
-     * Vibración corta de confirmación para que la víctima sepa, en oscuridad
-     * absoluta, que su golpe fue registrado por el sistema. La ventana ciega
-     * del detector la abre [TapDetector] al contar el golpe.
+     * Confirmación háptica de la respuesta ya decidida, para que la víctima
+     * sepa en oscuridad absoluta qué entendió el teléfono:
+     *   SÍ = un pulso · NO = dos pulsos · no entendí (se repite) = un pulso largo.
+     * Se da con la escucha cerrada; la siguiente escucha no abre hasta que se
+     * apaga ([feedbackQuietAtMs]).
      */
-    private fun confirmTapFeedback() {
-        if (vibrator.hasVibrator()) {
-            vibrator.vibrate(
-                VibrationEffect.createOneShot(TAP_FEEDBACK_MS, VibrationEffect.DEFAULT_AMPLITUDE)
-            )
-        }
+    private fun confirmDecisionFeedback(answer: Boolean?) {
+        if (!vibrator.hasVibrator()) return
+        val timings = feedbackTimings(answer)
+        vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+        feedbackQuietAtMs = android.os.SystemClock.uptimeMillis() +
+            timings.sum() + FEEDBACK_LATENCY_MS + FEEDBACK_SETTLE_MS
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
@@ -565,9 +584,24 @@ class TriageEngine @Inject constructor(
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe
         const val DOUBLE_TAP_WINDOW_MS = 800L  // Ventana para detectar segundo golpe
         const val TAP_TIMEOUT_MS       = 10_000L // 10s sin golpes → repite la pregunta (nunca asume)
-        const val TAP_FEEDBACK_MS      = 60L    // Vibración corta de confirmación por golpe
+        const val TAP_FEEDBACK_MS      = 60L    // Un pulso de confirmación
+        const val FEEDBACK_GAP_MS      = 120L   // Pausa entre los dos pulsos de NO
+        const val FEEDBACK_LONG_MS     = 300L   // Pulso largo: no se entendió, se repite
         const val FEEDBACK_SETTLE_MS   = 100L   // Decaimiento del LRA tras la confirmación
+        // El vibrador del NOTE 60 arranca ~100-150 ms después de pedirlo
+        // (logcat 10 nov 2026 02:13:20: golpe a .374, vibración a .471-.512).
+        const val FEEDBACK_LATENCY_MS  = 150L
         const val TAP_MIN_DYNAMIC_MS2  = 2.0    // Piso absoluto del pico de un golpe: 2.0 m/s² ≈ 0.2 g (SensorEvent)
+        // Fondo máximo (LTA del pasa-altos, m/s²) para aceptar un golpe: teléfono
+        // quieto. NOTE 60: quieto 0.04-0.14, en la mano 0.30-3.9 (ver TapDetector).
+        const val TAP_STILL_MAX_LTA_MS2 = 0.2
+
+        /** Patrón de vibración (apagado, encendido, ...) de la confirmación de [answer]. */
+        fun feedbackTimings(answer: Boolean?): LongArray = when (answer) {
+            true  -> longArrayOf(0, TAP_FEEDBACK_MS)
+            false -> longArrayOf(0, TAP_FEEDBACK_MS, FEEDBACK_GAP_MS, TAP_FEEDBACK_MS)
+            null  -> longArrayOf(0, FEEDBACK_LONG_MS)
+        }
         // Quita gravedad, offset del sensor y movimiento de la mano. Un golpe es
         // un impulso de pocos ms (energia hasta ~100 Hz); levantar o girar el
         // telefono es < 10 Hz y tarda 100+ ms en subir (visto en el NOTE 60:
