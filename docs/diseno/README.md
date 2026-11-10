@@ -10,7 +10,7 @@ Decisión (10 nov 2026): se programó la **opción A, "Cartel"**, de `inicio-opc
 
 | Parte | Cómo se hace | Por qué |
 |---|---|---|
-| Globo, teléfono con anillos, rocas, chispas, códigos (`#FF5500`, `#9D4EDD`, ondas) y título BANSHEE en 3D | Imagen: `app/src/main/res/drawable-nodpi/hero_poster.webp` (984 × 714 px, 188 KB). Son los píxeles de la imagen original, no un dibujo nuevo | El título tiene relieve metálico, contorno neón y líneas internas en la A y la H. Eso no se logra con una fuente |
+| Globo, teléfono con anillos, rocas, chispas, códigos (`#FF5500`, `#9D4EDD`, ondas) y título BANSHEE en 3D | Imagen: `app/src/main/res/drawable-nodpi/hero_poster.webp` (984 × 714 px, 190 280 bytes). Son los píxeles de la imagen original, no un dibujo nuevo | El título tiene relieve metálico, contorno neón y líneas internas en la A y la H. Eso no se logra con una fuente |
 | Ondas que salen del teléfono | Dibujo animado encima de la imagen (`PhoneWaves` en `BrandHero.kt`): tres anillos rojos que nacen detrás del teléfono, avanzan hasta el anillo más externo del dibujo y se apagan | Es lo único que se mueve |
 | Subtítulo "SISTEMA MUNDIAL SÍSMICO DE RESCATE" | Texto (`BrandSubtitle`), Rajdhani Bold, ámbar `#FFB447`, del mismo ancho que el título como en la imagen | Se traduce al inglés y lo lee el lector de pantalla |
 | Niebla morada | Dos franjas de la imagen original (`fog_left.webp`, `fog_right.webp`, 320 × 875 px) | Es la niebla real de la imagen, en todas las pantallas |
@@ -42,18 +42,20 @@ Necesita Microsoft Edge o Chrome (variable `EDGE_PATH` para otra ruta) y Node. D
 - **Niebla:** las telarañas de la imagen están en las esquinas, así que solo se toma la banda central (filas 310 a 640) y se extiende hacia arriba y abajo reflejándola. Se excluyen también los códigos y la llamarada del título.
 - **Ondas:** el centro del teléfono (486, 325), su silueta y el radio del anillo más externo (215 px) se midieron sobre la imagen recortada; están como constantes en `BrandHero.kt`. Si se cambia el recorte, hay que medirlos de nuevo.
 
-## Paleta (medida en la imagen)
+## Paleta
 
-| Token | Valor | Uso |
-|---|---|---|
-| `BansheeOrange` | `#FF5500` | Acción principal |
-| `BansheeOrangeHi` | `#FA7A05` | Texto naranja sobre fondo oscuro (7.6:1) |
-| `BansheeBrandAmber` | `#FFB447` | Subtítulo |
-| `BansheeViolet` | `#9D4EDD` | Acción secundaria |
-| `BansheeVioletHi` | `#C9A0F5` | Texto sobre violeta |
-| `BansheeMuted` / `BansheeMutedDim` | `#A58ACB` / `#8F78B3` | Texto de apoyo (6.9:1) y pie (5.3:1) |
-| `BansheeNight` | `#020108` | Fondo base |
-| `BansheeInkOnOrange` | `#1A0600` | Texto sobre el botón naranja (6.4:1; el blanco daría 3.2:1) |
+Comprobación del 10 nov 2026 sobre `referencia-cartel.jpg` (1568 × 875 px): se contaron los píxeles a distancia RGB ≤ 12 de cada color. Los nueve existen en la imagen (distancia mínima de 0 a 6). `VioletHi` y `Muted` aparecen en pocos píxeles (38 y 114): son los de menor respaldo. Las relaciones de contraste son WCAG calculadas contra `BansheeNight` (el color base); sobre la niebla no están medidas.
+
+| Token | Valor | Píxeles cercanos en la imagen | Uso |
+|---|---|---|---|
+| `BansheeOrange` | `#FF5500` | 11 014 | Acción principal |
+| `BansheeOrangeHi` | `#FA7A05` | 8 320 | Texto naranja sobre `BansheeNight` (7.77:1) |
+| `BansheeBrandAmber` | `#FFB447` | 1 924 | Subtítulo |
+| `BansheeViolet` | `#9D4EDD` | 757 | Acción secundaria |
+| `BansheeVioletHi` | `#C9A0F5` | 38 | Texto sobre violeta |
+| `BansheeMuted` / `BansheeMutedDim` | `#A58ACB` / `#8F78B3` | 114 / 114 | Texto de apoyo (7.02:1) y pie (5.45:1) |
+| `BansheeNight` | `#020108` | 222 606 | Fondo base |
+| `BansheeInkOnOrange` | `#1A0600` | 5 409 | Texto sobre el botón naranja (6.12:1; el blanco daría 3.21:1) |
 
 Los colores de triaje (verde, amarillo, rojo y negro) **no cambian** y no se usan como acento de marca.
 

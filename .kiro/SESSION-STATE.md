@@ -3,8 +3,8 @@
 > Documento de continuidad. Cualquier sesion o agente futuro LEE ESTO para continuar
 > sin perder contexto ni reiniciar. La memoria conversacional no es portable; este
 > archivo ES la memoria del proyecto. Mantenerlo actualizado tras cada avance.
-> Ultima actualizacion: 9 nov 2026. Codigo en v0.3.0 (OOK + CRC-16), verificado en JVM.
-> En el NOTE 60 sigue instalada v0.2.0 (muestra RED como NEGRO: incidente 8).
+> Ultima actualizacion: 10 nov 2026 (ver §14). Codigo en v0.3.0 (OOK + CRC-16), verificado en JVM.
+> v0.3.0 esta instalada en el NOTE 60 y en el Realme desde el 10 nov (la nota de v0.2.0 de §6/§8 ya no aplica).
 
 ---
 
@@ -382,3 +382,42 @@ Backend: functions/src/usgs/usgsPoller.ts, simulateEarthquake.ts, fcm/alertDispa
 deviceRegistry.ts, geo/geoIntersect.ts, model/types.ts.
 Config Kiro: .kiro/steering/project.md (incluye principio no-MVP y arquitectura auth),
 .kiro/hooks/dsp-physics-check.json, .kiro/specs/banshee-core.md.
+
+---
+
+## 14. ACTUALIZACION 10 NOV 2026 (verificada hoy; lo anterior de §6/§8 sobre versiones instaladas ya no aplica)
+
+Cada dato de este bloque sale de un comando o archivo; el detalle esta en `docs/evidencia/2026-11-10-mediciones.md`.
+Auditoria de datos genericos: `docs/auditoria-datos-genericos.md` (aplica §0).
+
+ESTADO
+- Rama `feat/ook-pivot`, PR #23 (borrador). v0.3.0 (versionCode 3) instalada en NOTE 60 (Android 15) y Realme RMX2195 (Android 11).
+- Pantalla de inicio opcion A con el cartel real de la imagen, niebla en todas las pantallas, unica animacion: ondas del telefono.
+- `TapDetector` (Kotlin puro) con piso de golpe `TAP_MIN_DYNAMIC_MS2 = 0.25` m/s2 (antes 2.0).
+- `BansheeRescuerService` EXISTE (estaba declarado en el manifiesto y nunca se habia escrito): servicio en primer plano + WakeLock
+  del modo rescatista. Su notificacion es generica y NO lleva triaje, prioridad ni ubicacion (decision de consentimiento: el estado de
+  salud solo debe verlo quien tenga cuenta de rescatista). `SeismicReceiver.isListening` es la unica fuente de verdad de la escucha.
+- `lintDebug`: 0 errores (antes 2: `MissingClass` de este servicio y una llamada API 34 protegida con API 31). 62 pruebas unitarias.
+
+MEDIDO HOY
+- Sensores: NOTE 60 = `acc_mir3da` MiraMems, resolucion 0.00957 m/s2, +-8 g; Realme = `KX120` Kionix, 0.00239 m/s2, +-8 g.
+- `minDelay`: BANSHEE ve 4000 us en el NOTE 60 (tiene `HIGH_SAMPLING_RATE_SENSORS`); una app sin el permiso ve 5000 us. Lo de
+  "minDelay 5000 us (= 200 Hz exactos)" de §8 era la vista sin el permiso. La cadencia real con la escucha activa: 5.005 ms (NOTE 60).
+- El acelerometro es compartido: otra app (`com.facebook.stella`) mantiene una conexion a 30 ms. Sin BANSHEE conectado el sensor
+  entrega a 20 ms; conectado, el hardware elige 5 ms.
+- Ruido en reposo del NOTE 60 (60 s, 12 015 muestras): `dynamic` mediana 0.0071, p99 0.0490, maximo 0.0541 m/s2; 0 muestras >= 0.25.
+- Motor del NOTE 60: `dumpsys vibrator_manager` reporta capacidades `[ON_CALLBACK]` y resonancia `NaN`. Su frecuencia real SIGUE
+  SIN MEDIRSE.
+- Pantalla apagada: sin el servicio el receptor se corto 35 s despues (hueco de 87.1 s, Realme); con el servicio, hueco maximo 2.0 s.
+
+PENDIENTE DE MEDIR (no hay dato; no se inventa)
+- Golpes reales: `REARM_SAMPLES`, `RECENT_SAMPLES` y los parametros STA/LTA de `TapDetector` no tienen medida. Falta ademas un registro
+  de muestras crudas en la app (docs/investigacion-vibracion.md, §9 paso 8).
+- Frecuencia, Q, amplitud y tiempo de caida del motor de cada telefono (§9 pasos 2 y 6).
+- Latencia del vibrador (una sola observacion, registro perdido) y ruido en reposo limpio del KX120 del Realme.
+- Falsos golpes en campo con el piso de 0.25.
+
+SEGURIDAD/CONSENTIMIENTO (hallazgo, sin cambiar)
+- `firestore.rules` de BANSHEE-OPS deja leer `detected_victims` (con prioridad y respuestas de triaje) a cualquier usuario autenticado,
+  y la autenticacion es anonima: cualquier instalacion de la app puede leer el estado de salud de las victimas. Esto contradice el
+  plan de cuentas aparte para rescatistas. Decision pendiente del dueño; el modo rescatista hoy no exige ninguna cuenta.

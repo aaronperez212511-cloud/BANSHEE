@@ -193,12 +193,13 @@ Material: NOTE 60 y un segundo teléfono, tabla de madera, losa de 10 cm y losa 
 | # | Qué medir | Cómo | Resultado que alimenta al simulador |
 |---|---|---|---|
 | 1 | **Filtro del chip MiraMEMS** | En la autoprueba (un solo teléfono), grabar la misma trama a 200 Hz y a la tasa máxima que dé `Sensor.getMinDelay()` (1e6/minDelay Hz). Comparar la energía del "1" en ambas. Registrar también `getName()`, `getVendor()`, `getResolution()`, `getMaximumRange()` | Diferencia en dB → `aliasFilterDb` (#13). Paso de cuantización → `QUANTIZATION_STEP` (#15) |
-| 2 | **Frecuencia real del LRA** | Registrar `Vibrator.getResonantFrequency()` (API 34+; antes devuelve NaN en la app) en cada teléfono. Si da NaN: hacer FFT de la autoprueba a la tasa máxima (paso 1); si solo hay 200 Hz, medir el alias a dos tasas (p. ej. 200 y 100 Hz) para saber si f_r está arriba o abajo de 200 Hz | `lraResonanceHz` por teléfono; alerta si cae en 190–210 Hz |
+| 2 | **Frecuencia real del LRA** | Registrar `Vibrator.getResonantFrequency()` (API 34+; antes devuelve NaN en la app) en cada teléfono. **NOTE 60 (Android 15), 10 nov 2026: `dumpsys vibrator_manager` reporta `mResonantFrequency=NaN`, capacidades `[ON_CALLBACK]` y sin perfil de frecuencias**, así que en ese teléfono solo sirve el camino siguiente. Si da NaN: hacer FFT de la autoprueba a la tasa máxima (paso 1); si solo hay 200 Hz, medir el alias a dos tasas (p. ej. 200 y 100 Hz) para saber si f_r está arriba o abajo de 200 Hz | `lraResonanceHz` por teléfono; alerta si cae en 190–210 Hz |
 | 3 | **Ruido** | Receptor quieto 60 s sobre cada superficie (mesa, madera, losa), sin transmitir. Calcular σ por eje tras el pasa-altos de 5 Hz, en mg (σ / 9.81). Repetir de día y de noche | σ real → `NOISE_DENSITY` (#8) = σ / √(fs/2) |
 | 4 | **Señal en contacto (0 cm)** | Los dos teléfonos lado a lado, tocándose, sobre la misma superficie. Transmitir 3 tramas | SNR de fuente real → sustituye `sourceSnrDb` (#9) |
 | 5 | **Señal tras madera y tras 10–20 cm de concreto** | Transmisor pegado con cinta abajo de la superficie, receptor encima, alineados. Orden: madera → losa 10 cm → losa 15–20 cm (sin malla) → losa con malla. 5 tramas por caso. Anotar SNR, r del Barker, CRC válido sí/no | Pérdida real por superficie; confirma si la malla cambia algo (#5) |
 | 6 | **Separación lateral y resonancia** | En la losa, receptor a 0, 0.5, 1, 2 y 4 m. Además, medir cuánto tarda en caer la energía tras el último "1" del preámbulo | Pendiente en dB por duplicación (#1–#4). T60 → η_tot (#11) |
 | 7 | **Dirección de la fuerza** | Repetir el paso 4 con el transmisor acostado y luego de canto (apoyado en el borde largo) | Cuánto gana la fuerza perpendicular (riesgo 3) |
+| 8 | **Golpes reales (detector de golpes)** | La app todavía no guarda muestras crudas: hay que agregar un registro de unas 60 muestras (300 ms) alrededor de cada evento de `TapDetector`. Después, con el teléfono sobre la mesa: 20 golpes con el puño sobre la mesa, 20 sobre el teléfono, y 60 s sin tocar. Anotar cuántos golpes se dieron. `tools/analisis/umbral-golpe.js` ya resume los eventos del registro actual | Golpes perdidos y falsos con el piso de 0.25 m/s². Forma real de un golpe: fija `REARM_SAMPLES`, `RECENT_SAMPLES` y los parámetros STA/LTA de `TapDetector`, hoy de diseño o heredados, sin medida |
 
 Criterio de éxito para la demo: 3 de 3 tramas con CRC válido en cada superficie que se muestre.
 
@@ -231,8 +232,8 @@ Forma canónica, sistema biestable tipo Langevin ([Gammaitoni et al., Rev. Mod. 
 **En BANSHEE.** El receptor actual (`OokFrameReceiver`) es un detector de energía: no tiene ningún elemento biestable. Lo más parecido es el *dither* del cuantizador del acelerómetro, y eso hoy no se puede evaluar:
 
 - El simulador no modela cuantización (§5, última fila).
-- El paso del MiraMEMS no está medido (§3, §9 paso 1: `Sensor.getResolution()` y rango).
-- El ruido propio por muestra es 0.6–1.5 mg (§3). Con paso de 1 mg (±2 g) ya cubre medio paso y añadir ruido solo resta SNR. Con paso de 4 mg (±8 g) no lo cubre. Se decide midiendo, no suponiendo.
+- **Medido el 10 nov 2026** (`docs/evidencia/2026-11-10-mediciones.md`): el paso del MiraMEMS del NOTE 60 es 0.00957 m/s² (0.976 mg) con rango de ±8 g, y el del Kionix KX120 del Realme es 0.00239 m/s² (0.244 mg), también ±8 g.
+- Ruido del NOTE 60 en reposo, medido: σ ≈ 0.57 mg en X, 0.59 mg en Y y 2.74 mg en Z (cota superior: el volcado redondea a 0.01 m/s²). En X e Y es 0.6 pasos de cuantización, así que el ruido propio ya cubre medio paso y añadir más ruido solo resta SNR. En Z es 2.8 pasos. El rango 0.6–1.5 mg que daba este documento salía de hojas de datos de otros sensores (§3), no del teléfono. Para el Realme no hay medida de reposo limpio.
 
 ### 10.2 Goertzel-Reinsch
 
@@ -285,10 +286,10 @@ La fórmula del Goertzel con frecuencia conocida es exacta para este modelo (fun
 
 Lectura:
 
-- **No cierra la brecha de la losa.** Una losa de 15 cm (caso típico) tiene 15.4 a 19.3 dB bajo cero por muestra en contacto (`app/sweep-result.txt`): le faltan 16 a 20 dB al receptor de energía y 12 a 16 dB al Goertzel con frecuencia conocida.
+- **No cierra la brecha de la losa.** En el simulador, una losa de 15 cm tiene 15.4 a 19.3 dB bajo cero por muestra en contacto (salida de `PipelineSweepTest`, que regenera `app/sweep-result.txt`, archivo no versionado; el modelo usa coeficientes sin medir en un teléfono y fuerza y ruido de hojas de datos de otros componentes): le faltan 16 a 20 dB al receptor de energía y 12 a 16 dB al Goertzel con frecuencia conocida.
 - **La frecuencia no se conoce.** La resonancia del LRA cambia por modelo (§4), así que el caso realista es el banco: menos de 1 dB.
 - **Lo que limita es la energía por bit.** Con frecuencia conocida el SNR necesario es 4·ln(1/(2P))/N: baja 3 dB cada vez que se duplica la duración del símbolo. Ganar 10 dB pide símbolos 10 veces más largos, o sumar tramas repetidas (la baliza repite cada 30 s). Ideas sin probar.
-- **Cota, no predicción.** El receptor real pide +5 a +8 dB y no +0.4 dB: la diferencia es sincronía, ecos y suma de ejes. Antes de afirmar cualquier ganancia hay que implementar el Goertzel en `OokFrameReceiver` y correrlo en `PipelineSimulator`.
+- **Cota, no predicción.** El receptor completo, en el simulador, pide +5 a +8 dB (§5, tabla principal) y el detector de energía ideal +0.4 dB. No se midió a qué se debe la diferencia; las causas posibles (sincronía, ecos, suma de ejes) son una hipótesis. Antes de afirmar cualquier ganancia hay que implementar el Goertzel en `OokFrameReceiver` y correrlo en `PipelineSimulator`.
 
 ### 10.4 Redacción para Devpost, blog y video
 
