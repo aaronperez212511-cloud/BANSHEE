@@ -12,7 +12,6 @@ import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import androidx.annotation.StringRes
 import com.banshee.android.R
-import com.banshee.android.core.seismic.StaLtaDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +26,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Motor de triaje interactivo para víctimas bajo escombros.
@@ -74,16 +72,6 @@ class TriageEngine @Inject constructor(
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    // Detector STA/LTA recursivo — reemplaza el umbral fijo en g por una
-    // detección de contraste adaptativa al ruido de fondo (método sismológico).
-    private val staLta = StaLtaDetector(
-        sampleRateHz = 200.0,
-        staWindowSec = 0.15,
-        ltaWindowSec = 3.0,
-        triggerRatio = 4.0,
-        detriggerRatio = 1.5
-    )
-
     // Vibrador para confirmación háptica inmediata de cada golpe detectado.
     // En oscuridad absoluta, la víctima necesita saber que su golpe fue registrado.
     private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -92,6 +80,13 @@ class TriageEngine @Inject constructor(
         @Suppress("DEPRECATION")
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
+
+    // Detector de golpes (pasa-altos + STA/LTA + ventana ciega), Kotlin puro.
+    // Con vibrador, cada golpe contado abre una ventana ciega: la vibracion de
+    // confirmacion mas el decaimiento del LRA sacuden el mismo acelerometro.
+    private val tapDetector = TapDetector(
+        blindWindowMs = if (vibrator.hasVibrator()) TAP_FEEDBACK_MS + FEEDBACK_SETTLE_MS else 0L
+    )
 
     // Estado del detector de golpes
     private var awaitingResponse = false
@@ -106,17 +101,6 @@ class TriageEngine @Inject constructor(
     private var decisionToken = 0
     private var diagSamples = 0L  // DIAGNÓSTICO TEMPORAL
     private var tapCount = 0
-    private var lastTapTime = 0L
-    private var eventCounted = false  // el evento STA/LTA actual ya conto su golpe
-    // Hasta este instante (ms) el acelerometro mide la vibracion de confirmacion
-    // del propio telefono, no a la victima: esas muestras no entran al detector.
-    private var feedbackUntilMs = 0L
-
-    // Pasa-altos de 1 polo por eje para el detector de golpes
-    private var hpLastTs = Long.MIN_VALUE
-    private val hpPrevIn = DoubleArray(3)
-    private val hpPrevOut = DoubleArray(3)
-    private val hpRc = 1.0 / (2.0 * Math.PI * TAP_HIGH_PASS_HZ)
     private var onResponseCallback: ((Boolean) -> Unit)? = null
     // Se llama cuando los golpes no forman una respuesta valida (0 o 3+):
     // la pregunta se repite, nunca se adivina SÍ o NO.
@@ -295,12 +279,10 @@ class TriageEngine @Inject constructor(
      */
     private fun awaitTapResponse(timeoutMs: Long, onTimeout: () -> Unit, callback: (Boolean) -> Unit) {
         tapCount = 0
-        eventCounted = false
         awaitingResponse = false
         onResponseCallback = null
         onRepeatCallback = onTimeout
-        staLta.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
-        hpLastTs = Long.MIN_VALUE  // el pasa-altos arranca limpio
+        tapDetector.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
         val token = ++questionToken  // temporizadores de ESTA pregunta solamente
 
         // Margen de asentamiento tras la locución: la vibración residual del
@@ -345,38 +327,20 @@ class TriageEngine @Inject constructor(
         if (!awaitingResponse || isSpeaking) return  // jamás escuchar mientras el TTS habla
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        // Componente dinamica con pasa-altos por eje (TAP_HIGH_PASS_HZ). Antes se
-        // usaba |a| - 9.81: el error de calibracion del sensor cambia |a| en
-        // reposo segun la orientacion (NOTE 60: ~1.07 m/s^2 de sobra) y el
-        // movimiento lento de la mano entraba completo. Eso inflaba la LTA y
-        // ahogaba los golpes (ratio ~1). El pasa-altos quita gravedad, offset y
-        // movimiento lento; el golpe, que es un impulso, pasa entero.
-        val ts = event.timestamp
-        if (hpLastTs == Long.MIN_VALUE || ts <= hpLastTs) {
-            for (i in 0..2) { hpPrevIn[i] = event.values[i].toDouble(); hpPrevOut[i] = 0.0 }
-            hpLastTs = ts
-            return
-        }
-        val dt = (ts - hpLastTs) / 1e9
-        hpLastTs = ts
-        val alpha = hpRc / (hpRc + dt)
-        var sumSq = 0.0
-        for (i in 0..2) {
-            val x = event.values[i].toDouble()
-            val y = alpha * (hpPrevOut[i] + x - hpPrevIn[i])
-            hpPrevIn[i] = x; hpPrevOut[i] = y
-            sumSq += y * y
-        }
-        val dynamic = sqrt(sumSq)
-
-        // La vibracion de confirmacion sacude el mismo acelerometro: contarla
-        // como golpe convertia un SÍ en NO. El pasa-altos ya se actualizo arriba
-        // (su estado sigue al dia); el STA/LTA no recibe esas muestras.
-        if (System.currentTimeMillis() < feedbackUntilMs) return
-
-        val sample = staLta.process(dynamic)
+        // Pasa-altos por eje (TAP_HIGH_PASS_HZ) + STA/LTA + ventana ciega de la
+        // vibracion de confirmacion, todo en TapDetector y con el timestamp
+        // del sensor. Antes se usaba |a| - 9.81: el error de calibracion del
+        // sensor (NOTE 60: ~1.07 m/s^2 de sobra) inflaba la LTA y ahogaba los
+        // golpes. Un golpe = UN evento STA/LTA cuyo pico supera el piso absoluto
+        // TAP_MIN_DYNAMIC_MS2; la voz del TTS o el temblor de mano no lo alcanzan.
+        val tapped = tapDetector.process(
+            event.timestamp,
+            event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble()
+        )
 
         // DIAGNÓSTICO TEMPORAL: observar la señal real del acelerómetro en campo
+        val sample = tapDetector.lastSample ?: return
+        val dynamic = tapDetector.lastDynamic
         diagSamples++
         if (dynamic > 1.0) {
             Timber.w("DIAG tap-candidate: dynamic=${"%.2f".format(dynamic)} ratio=${"%.2f".format(sample.ratio)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)}")
@@ -385,53 +349,39 @@ class TriageEngine @Inject constructor(
             Timber.w("DIAG estado: dynamic=${"%.3f".format(dynamic)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)} ratio=${"%.2f".format(sample.ratio)} awaiting=$awaitingResponse")
         }
 
-        // Un golpe = UN evento STA/LTA (desde el disparo hasta el des-disparo)
-        // cuyo pico supera el piso absoluto TAP_MIN_DYNAMIC_MS2. Antes solo se
-        // miraba la muestra del flanco: si el disparo caia en la subida (p.ej.
-        // 1.8) y el pico llegaba 1-2 muestras despues (8-9), el golpe se perdia
-        // (visto en el NOTE 60, 9 nov 2026). La vibracion del altavoz TTS, la
-        // voz o el temblor de mano no alcanzan el piso.
-        if (!sample.isInEvent) eventCounted = false
-        if (sample.isInEvent && !eventCounted && dynamic >= TAP_MIN_DYNAMIC_MS2) {
-            val now = System.currentTimeMillis()
-            if (now - lastTapTime > TAP_DEBOUNCE_MS) {
-                eventCounted = true
-                tapCount++
-                lastTapTime = now
-                confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
-                Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
+        if (!tapped) return
+        tapCount++
+        confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
+        Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
 
-                // Decidir SÍ/NO DOUBLE_TAP_WINDOW_MS despues del ULTIMO golpe:
-                // cada golpe nuevo reemplaza la decision pendiente.
-                val token = questionToken
-                val decision = ++decisionToken
-                mainHandler.postDelayed({
-                    if (awaitingResponse && token == questionToken && decision == decisionToken) {
-                        val answer = decideTaps(tapCount)
-                        Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
-                        tapCount = 0
-                        if (answer == null) {
-                            // 3+ golpes no son ni SÍ ni NO: repetir la pregunta
-                            awaitingResponse = false
-                            questionToken++  // invalida los temporizadores de esta espera
-                            onRepeatCallback?.invoke()
-                        } else {
-                            onResponseCallback?.invoke(answer)
-                        }
-                    }
-                }, DOUBLE_TAP_WINDOW_MS)
+        // Decidir SÍ/NO DOUBLE_TAP_WINDOW_MS despues del ULTIMO golpe:
+        // cada golpe nuevo reemplaza la decision pendiente.
+        val token = questionToken
+        val decision = ++decisionToken
+        mainHandler.postDelayed({
+            if (awaitingResponse && token == questionToken && decision == decisionToken) {
+                val answer = decideTaps(tapCount)
+                Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
+                tapCount = 0
+                if (answer == null) {
+                    // 3+ golpes no son ni SÍ ni NO: repetir la pregunta
+                    awaitingResponse = false
+                    questionToken++  // invalida los temporizadores de esta espera
+                    onRepeatCallback?.invoke()
+                } else {
+                    onResponseCallback?.invoke(answer)
+                }
             }
-        }
+        }, DOUBLE_TAP_WINDOW_MS)
     }
 
     /**
      * Vibración corta de confirmación para que la víctima sepa, en oscuridad
-     * absoluta, que su golpe fue registrado por el sistema.
+     * absoluta, que su golpe fue registrado por el sistema. La ventana ciega
+     * del detector la abre [TapDetector] al contar el golpe.
      */
     private fun confirmTapFeedback() {
         if (vibrator.hasVibrator()) {
-            // Ventana ciega del detector: la vibracion mas el decaimiento del LRA
-            feedbackUntilMs = System.currentTimeMillis() + TAP_FEEDBACK_MS + FEEDBACK_SETTLE_MS
             vibrator.vibrate(
                 VibrationEffect.createOneShot(TAP_FEEDBACK_MS, VibrationEffect.DEFAULT_AMPLITUDE)
             )
