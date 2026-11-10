@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.banshee.android.core.seismic.PipelineReport
 import com.banshee.android.core.seismic.PipelineSimulator
+import com.banshee.android.core.seismic.SeismicChannelSimulator
 import com.banshee.android.core.triage.TriagePriority
 import com.banshee.android.core.triage.TriageResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,15 +46,14 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     /**
      * Ejecuta una simulación individual con los parámetros actuales.
      */
-    fun runSimulation(horizontalDistanceMeters: Double, slabThicknessMeters: Double, hasRebarMesh: Boolean) {
+    fun runSimulation(horizontalDistanceMeters: Double, slabThicknessMeters: Double) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val report = withContext(Dispatchers.Default) {
                 simulator.simulate(
                     triage = testTriage,
                     horizontalDistanceMeters = horizontalDistanceMeters,
-                    slabThicknessMeters = slabThicknessMeters,
-                    hasRebarMesh = hasRebarMesh
+                    slabThicknessMeters = slabThicknessMeters
                 )
             }
             _state.update { it.copy(isRunning = false, lastReport = report) }
@@ -61,17 +61,17 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     }
 
     /**
-     * Barrido de distancia horizontal en la losa (0-15 m) para la curva de rendimiento.
+     * Barrido de distancia horizontal en la losa (0 a MAX_DISTANCE_M = 6 m) para la
+     * curva de rendimiento. Mas alla es extrapolacion de placa infinita sin validar.
      */
-    fun runDistanceSweep(slabThicknessMeters: Double, hasRebarMesh: Boolean) {
+    fun runDistanceSweep(slabThicknessMeters: Double) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val reports = withContext(Dispatchers.Default) {
                 simulator.sweepDistance(
                     triage = testTriage,
-                    distancesMeters = (0..15).map { it.toDouble() },
-                    slabThicknessMeters = slabThicknessMeters,
-                    hasRebarMesh = hasRebarMesh
+                    distancesMeters = (0..SeismicChannelSimulator.MAX_DISTANCE_M.toInt()).map { it.toDouble() },
+                    slabThicknessMeters = slabThicknessMeters
                 )
             }
             _state.update { it.copy(isRunning = false, sweepReports = reports) }

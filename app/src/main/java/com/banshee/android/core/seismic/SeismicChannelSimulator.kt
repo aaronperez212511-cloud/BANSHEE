@@ -29,7 +29,7 @@ data class PlateMaterial(
          * Concreto sin grietas.
          * - E = 4700*sqrt(f'c) MPa con f'c = 30 MPa -> 25.7 GPa (ACI 318).
          * - rho = 2400 kg/m^3 y nu = 0.2: valores de la investigacion
-         *   (investigacion-vibracion.md §2, teoria de placas de Cremer/Heckl,
+         *   (docs/investigacion-vibracion.md §2, teoria de placas de Cremer/Heckl,
          *   https://link.springer.com/book/10.1007/978-3-662-10121-6).
          * - eta = 0.01: zeta = 0.1-1.0 % -> eta = 0.002-0.02
          *   (https://www.mdpi.com/2504-477X/9/6/254). Se toma el centro del rango.
@@ -83,6 +83,14 @@ data class PlateMaterial(
  *   - [horizontalDistanceMeters] = distancia r sobre la losa entre el punto bajo
  *     el LRA y el receptor. r = 0 es "un telefono justo encima del otro".
  *
+ * Validez: el modelo es una placa INFINITA sin grietas (sin bordes, sin campo
+ * reverberante, sin perdidas en vigas o muros). En r = 0 vale, porque la movilidad
+ * de placa infinita es la movilidad media de punto de una placa finita. Una losa
+ * real termina cada pocos metros; por eso la UI y el barrido llegan solo hasta
+ * [MAX_DISTANCE_M]. Mas alla, el resultado es extrapolacion de placa infinita sin
+ * validar: no es una prediccion de campo. Aun dentro del tope falta el campo
+ * reverberante: medir en telefono.
+ *
  * Canal:
  *   1. ATENUACION = dispersion geometrica + perdida por material + grietas.
  *      Ver [attenuationDb].
@@ -102,7 +110,6 @@ class SeismicChannelSimulator(
     private val horizontalDistanceMeters: Double = 0.0,
     private val slabThicknessMeters: Double = 0.15,
     private val plate: PlateMaterial = PlateMaterial.CONCRETE,
-    private val hasRebarMesh: Boolean = false,
     /** Perdida extra por grietas o uniones (dB). Escenario, sin fuente: medir en telefono. */
     private val crackLossDb: Double = 0.0,
     /**
@@ -137,6 +144,10 @@ class SeismicChannelSimulator(
         // registra en el log del transmisor (Vibrator.getResonantFrequency).
         const val DEFAULT_LRA_RESONANCE_HZ = 175.0
         const val GRAVITY = 9.81
+
+        // Tope de distancia horizontal de la UI y del barrido (m), ~ un claro de losa.
+        // Tope elegido por el equipo, sin fuente medida. Ver KDoc de la clase.
+        const val MAX_DISTANCE_M = 6.0
 
         // Extremo bajo de 1.0-1.7 N (ver lraForceN)
         const val DEFAULT_LRA_FORCE_N = 1.0
@@ -196,8 +207,9 @@ class SeismicChannelSimulator(
      *     0.01-0.12 dB/m (calculo con eta de https://www.mdpi.com/2504-477X/9/6/254).
      *     Reemplaza el modelo anterior f/100 dB/m, que no tenia fuente.
      *   - Grosor de la losa: 0 dB (placa delgada, ver KDoc de la clase).
-     *   - Malla de acero: 0 dB. Fuente: tesis (https://d-nb.info/1286979579/34),
-     *     la varilla REDUCE el amortiguamiento del concreto sin grietas.
+     *   - Malla de acero: 0 dB, por eso no es parametro. Fuente: tesis
+     *     (https://d-nb.info/1286979579/34), la varilla REDUCE el amortiguamiento
+     *     del concreto sin grietas.
      *   - Grietas/uniones: [crackLossDb], escenario sin fuente.
      */
     val attenuationDb: Double
