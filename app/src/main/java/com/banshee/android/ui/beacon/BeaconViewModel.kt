@@ -40,9 +40,12 @@ class BeaconViewModel @Inject constructor(
         triageEngine.currentQuestion,
         BansheeBeaconService.transmittingState
     ) { triageState, currentQuestion, transmitting ->
+        // Con el triaje activo la fase es TRIAGE aunque se transmita: el paquete
+        // "sin respuesta" (D1) sale mientras Q1 se sigue preguntando.
         val phase = when {
-            transmitting || triageState is TriageState.Completed -> BeaconPhase.TRANSMITTING
+            triageState is TriageState.Completed -> BeaconPhase.TRANSMITTING
             triageState is TriageState.Active -> BeaconPhase.TRIAGE
+            transmitting -> BeaconPhase.TRANSMITTING
             else -> BeaconPhase.READY
         }
 

@@ -7,9 +7,12 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.banshee.android.R
 import com.banshee.android.core.acoustic.LraTransmitter
+import com.banshee.android.core.triage.NoResponsePacket
+import com.banshee.android.core.triage.SilenceAlert
 import com.banshee.android.core.triage.TriageEngine
 import com.banshee.android.core.triage.TriageResult
 import dagger.hilt.android.AndroidEntryPoint
@@ -46,6 +49,21 @@ class BansheeBeaconService : Service() {
 
     private var triageResult: TriageResult? = null
     private var isTransmitting = false
+    private var transmissionJob: Job? = null  // bucle de repeticion cada 30 s
+    // Lo que manda el bucle de transmision. El bucle (hilo IO) lo LEE en cada
+    // vuelta; solo lo escriben los callbacks del triaje y los comandos del
+    // servicio (hilo principal). Un solo escritor: el bucle nunca pisa un cambio.
+    // null = nada que mandar.
+    @Volatile private var currentPacket: OutgoingPacket? = null
+    // Inicio de la alerta: reloj monotono para medir los minutos "sin respuesta"
+    // y hora de pared para los 14 bits que identifican a esta baliza.
+    private var alertStartElapsedMs = 0L
+    private var alertStartWallMs = 0L
+    // Modo con el que arranco esta instancia. Un segundo START del MISMO modo
+    // (otro FCM, doble toque) no crea otro WakeLock, otro TTS ni otro triaje.
+    // Un START real con un demo corriendo NO se ignora: reemplaza al demo.
+    private var mode = BeaconMode.NONE
+    private var notificationText: String? = null  // texto de la notificacion visible
 
     override fun onCreate() {
         super.onCreate()
@@ -58,20 +76,35 @@ class BansheeBeaconService : Service() {
 
         return when (action) {
             ACTION_START_BEACON -> {
-                startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_alert_active)))
+                val decision = decideStart(mode, BeaconMode.REAL)
+                // startForeground va primero siempre: Android lo exige tras
+                // startForegroundService(). Un duplicado conserva el texto actual;
+                // si arranca (o reemplaza al demo) el texto es el de alerta real.
+                val alertText = getString(R.string.notification_alert_active)
+                startForeground(NOTIFICATION_ID, buildNotification(
+                    if (decision == StartDecision.IGNORE) notificationText ?: alertText else alertText))
+                if (decision == StartDecision.IGNORE) return START_STICKY
+                if (decision == StartDecision.PREEMPT_DEMO) stopDemo()
+                mode = BeaconMode.REAL
                 acquireWakeLock()
                 initializeBeacon()
                 START_STICKY  // El OS reinicia el servicio si lo mata
             }
             ACTION_START_DEMO -> {
+                val decision = decideStart(mode, BeaconMode.DEMO)
                 // Arranque idéntico a la baliza real: ForegroundService + WakeLock.
-                startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_demo_mode_active)))
+                // Si ya corre algo (demo o alerta real) se conserva su texto.
+                val demoText = getString(R.string.notification_demo_mode_active)
+                startForeground(NOTIFICATION_ID, buildNotification(
+                    if (decision == StartDecision.IGNORE) notificationText ?: demoText else demoText))
+                if (decision == StartDecision.IGNORE) return START_STICKY
+                mode = BeaconMode.DEMO
                 acquireWakeLock()
                 initializeDemo()
                 START_STICKY
             }
             ACTION_START_TRANSMISSION -> {
-                triageResult?.let { startPeriodicTransmission(it) }
+                triageResult?.let { if (!isTransmitting) transmit(OutgoingPacket.Triage(it.toBytes())) }
                 START_STICKY
             }
             ACTION_STOP_BEACON -> {
@@ -90,16 +123,25 @@ class BansheeBeaconService : Service() {
      */
     private fun initializeBeacon() {
         Timber.i("BansheeBeaconService: inicializando baliza sísmica")
+        alertStartElapsedMs = SystemClock.elapsedRealtime()
+        alertStartWallMs = System.currentTimeMillis()
 
         triageEngine.initializeTts {
             // Pequeña pausa para asegurar que TTS está listo
             serviceScope.launch {
                 delay(1000)
-                triageEngine.startTriageSequence { result ->
+                triageEngine.startTriageSequence(
+                    onSilenceChanged = { alert ->
+                        // D1/D1b: una pregunta lleva 3 rondas sin golpes -> transmitir
+                        // el aviso mientras se sigue preguntando la misma. Si responde,
+                        // se calla hasta el siguiente silencio o el triaje real.
+                        transmit(alert?.let { OutgoingPacket.Silence(it) })
+                    }
+                ) { result ->
                     triageResult = result
                     val priorityLabel = getString(result.priority.labelRes)
                     Timber.i("BansheeBeaconService: triaje completado — prioridad $priorityLabel")
-                    startPeriodicTransmission(result)
+                    transmit(OutgoingPacket.Triage(result.toBytes()))
                     updateNotification(getString(R.string.notification_beacon_active, priorityLabel))
                 }
             }
@@ -112,7 +154,7 @@ class BansheeBeaconService : Service() {
      * Reutiliza el mismo motor de triaje y el mismo árbol de decisiones, pero
      * alimenta las respuestas desde [DEMO_SCRIPT] en vez de esperar golpes
      * físicos. Al completar (prioridad ROJA), dispara la transmisión LRA REAL
-     * via [startPeriodicTransmission] — no hay simulación del actuador.
+     * via [transmit] — no hay simulación del actuador.
      */
     private fun initializeDemo() {
         Timber.i("BansheeBeaconService: inicializando demostración guionizada")
@@ -122,27 +164,57 @@ class BansheeBeaconService : Service() {
                 triageResult = result
                 val priorityLabel = getString(result.priority.labelRes)
                 Timber.i("BansheeBeaconService: demo completada — prioridad $priorityLabel")
-                startPeriodicTransmission(result)
+                transmit(OutgoingPacket.Triage(result.toBytes()))
                 updateNotification(getString(R.string.notification_demo_active, priorityLabel))
             }
         }
     }
 
     /**
-     * Transmisión periódica del paquete de triaje via LRA.
-     * Intervalo: cada 30 segundos (conserva batería).
+     * Transmisión periódica via LRA de [packet]. Intervalo: cada 30 segundos
+     * (conserva batería). Un paquete nuevo reinicia el bucle para salir de
+     * inmediato; null lo detiene.
+     *
+     * El bucle lee [currentPacket] en cada vuelta. Los avisos de silencio se
+     * arman en cada vuelta con los minutos medidos en ese momento: desde la
+     * alerta ("sin respuesta") o desde el último golpe ("dejó de responder").
      */
-    private fun startPeriodicTransmission(result: TriageResult) {
-        if (isTransmitting) return
+    private fun transmit(packet: OutgoingPacket?) {
+        currentPacket = packet
+        transmissionJob?.cancel()
+        transmissionJob = null
+
+        if (packet == null) {
+            isTransmitting = false
+            _transmittingState.value = false
+            lraTransmitter.stopTransmission()
+            Timber.i("BansheeBeaconService: transmisión detenida (nada que mandar)")
+            return
+        }
+
         isTransmitting = true
         _transmittingState.value = true
+        Timber.i("BansheeBeaconService: iniciando transmisión periódica (${packet::class.simpleName})")
 
-        val packet = result.toBytes()
-        Timber.i("BansheeBeaconService: iniciando transmisión periódica (${packet.size} bytes)")
-
-        serviceScope.launch {
+        transmissionJob = serviceScope.launch {
             while (isActive && isTransmitting) {
-                lraTransmitter.transmitPacket(packet)
+                val now = SystemClock.elapsedRealtime()
+                val bytes = when (val p = currentPacket) {
+                    is OutgoingPacket.Triage -> p.bytes
+                    is OutgoingPacket.Silence -> when (val alert = p.alert) {
+                        SilenceAlert.NoResponse -> NoResponsePacket.toBytes(
+                            NoResponsePacket.minutesSince(alertStartElapsedMs, now),
+                            alertStartWallMs
+                        )
+                        is SilenceAlert.StoppedResponding -> NoResponsePacket.stoppedRespondingBytes(
+                            NoResponsePacket.minutesSince(triageEngine.lastTapElapsedMs, now),
+                            alert.answered,
+                            alertStartWallMs
+                        )
+                    }
+                    null -> break
+                }
+                lraTransmitter.transmitPacket(bytes)
                 Timber.d("BansheeBeaconService: paquete transmitido — ${System.currentTimeMillis()}")
                 delay(LraTransmitter.BEACON_INTERVAL_MS)
             }
@@ -150,10 +222,30 @@ class BansheeBeaconService : Service() {
     }
 
     /**
+     * Detiene el demo para que una alerta real tome su lugar: corta el bucle de
+     * repeticion y el LRA, y cancela el triaje guionizado (si no, su resultado
+     * ROJO de guion podria llegar despues y transmitirse como si fuera real).
+     * El WakeLock y el ForegroundService se conservan: la alerta los necesita.
+     */
+    private fun stopDemo() {
+        Timber.i("BansheeBeaconService: alerta real reemplaza al demo")
+        currentPacket = null
+        isTransmitting = false
+        transmissionJob?.cancel()
+        transmissionJob = null
+        _transmittingState.value = false
+        lraTransmitter.stopTransmission()
+        triageEngine.shutdown()  // initializeBeacon() vuelve a crear TTS y acelerometro
+        triageResult = null
+    }
+
+    /**
      * Adquiere WakeLock PARTIAL — mantiene la CPU activa sin encender la pantalla.
      * Esto es crítico para operar bajo escombros con la pantalla destruida.
      */
     private fun acquireWakeLock() {
+        // Un lock ya tomado se conserva: reemplazarlo dejaba el primero huerfano hasta 72 h
+        if (wakeLock?.isHeld == true) return
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
@@ -165,6 +257,7 @@ class BansheeBeaconService : Service() {
     }
 
     private fun buildNotification(text: String): Notification {
+        notificationText = text
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(text)
@@ -193,12 +286,28 @@ class BansheeBeaconService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    // Bandera de idempotencia: shutdown() se invoca desde ACTION_STOP_BEACON
+    // y luego desde onDestroy() — sin guardia, la segunda llamada intenta
+    // liberar recursos ya liberados.
+    private var isShutdown = false
+
     private fun shutdown() {
+        if (isShutdown) return
+        isShutdown = true
+
+        currentPacket = null
         isTransmitting = false
         _transmittingState.value = false
         lraTransmitter.stopTransmission()
         triageEngine.shutdown()
-        wakeLock?.release()
+
+        // Liberar el WakeLock SOLO si sigue activo: release() sobre un lock
+        // ya liberado o expirado lanza "WakeLock under-locked".
+        // (El steering prohíbe liberarlo con alerta activa; aquí la baliza se
+        // está deteniendo, que es el único momento correcto para liberarlo.)
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+
         serviceScope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -210,7 +319,34 @@ class BansheeBeaconService : Service() {
         shutdown()
     }
 
+    /** Qué manda el bucle de transmisión: el triaje real ya empaquetado, o un aviso de silencio (D1/D1b). */
+    private sealed interface OutgoingPacket {
+        class Triage(val bytes: ByteArray) : OutgoingPacket
+        class Silence(val alert: SilenceAlert) : OutgoingPacket
+    }
+
+    /** Con que se arranco la baliza: nada, el demo guionizado o una alerta real (FCM). */
+    enum class BeaconMode { NONE, DEMO, REAL }
+
+    /** Que hacer con un START segun lo que ya corre. */
+    enum class StartDecision { START, IGNORE, PREEMPT_DEMO }
+
     companion object {
+        /**
+         * Decide un START. Funcion pura para poder probarla sin Android.
+         *  - Mismo modo que el actual: duplicado, se ignora.
+         *  - Nada corriendo: arranca.
+         *  - Demo corriendo y llega una alerta real: la real reemplaza al demo.
+         *  - Alerta real corriendo y llega un demo: se ignora; un demo jamas
+         *    tapa una alerta real.
+         */
+        fun decideStart(current: BeaconMode, requested: BeaconMode): StartDecision = when {
+            current == requested -> StartDecision.IGNORE
+            current == BeaconMode.NONE -> StartDecision.START
+            current == BeaconMode.DEMO && requested == BeaconMode.REAL -> StartDecision.PREEMPT_DEMO
+            else -> StartDecision.IGNORE
+        }
+
         const val ACTION_START_BEACON       = "com.banshee.android.START_BEACON"
         const val ACTION_START_TRANSMISSION = "com.banshee.android.START_TRANSMISSION"
         const val ACTION_START_DEMO         = "com.banshee.android.START_DEMO"

@@ -16,8 +16,8 @@ android {
         applicationId = "com.banshee.android"
         minSdk = 26          // API 26 mínimo — requerido por VibrationEffect
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-alpha"
+        versionCode = 3
+        versionName = "0.3.0"   // OOK + CRC-16: no es compatible por aire con 0.2.0
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -38,19 +38,18 @@ class BansheeMessagingService : FirebaseMessagingService() {
         // Verificar que es una alerta sísmica de BANSHEE-OPS
         if (data["type"] != "SEISMIC_ALERT") return
 
-        val magnitude  = data["magnitude"]?.toDoubleOrNull() ?: 0.0
-        val depth      = data["depth"]?.toDoubleOrNull() ?: 0.0
-        val lat        = data["epicenter_lat"]?.toDoubleOrNull() ?: 0.0
-        val lon        = data["epicenter_lon"]?.toDoubleOrNull() ?: 0.0
-        val alertLevel = data["alert_level"] ?: "MODERATE"
+        // La baliza arranca con cualquier SEISMIC_ALERT, aunque falten datos:
+        // lo que no llego queda como desconocido ("?"), nunca como 0.0 o "MODERATE".
+        val alert = SeismicAlertData.from(data)
 
-        Timber.w("FCM: ALERTA SÍSMICA — M${magnitude} profundidad ${depth}km lat=$lat lon=$lon nivel=$alertLevel")
+        Timber.w("FCM: ALERTA SÍSMICA — M${alert.magnitude ?: "?"} profundidad ${alert.depthKm ?: "?"} km " +
+            "lat=${alert.lat ?: "?"} lon=${alert.lon ?: "?"} nivel=${alert.alertLevel ?: "?"}")
 
         // Iniciar BansheeBeaconService inmediatamente como ForegroundService
         val beaconIntent = Intent(applicationContext, BansheeBeaconService::class.java).apply {
             action = BansheeBeaconService.ACTION_START_BEACON
-            putExtra("magnitude", magnitude)
-            putExtra("alert_level", alertLevel)
+            alert.magnitude?.let { putExtra("magnitude", it) }
+            alert.alertLevel?.let { putExtra("alert_level", it) }
         }
 
         // startForegroundService garantiza que el servicio se inicia incluso en background
@@ -67,5 +66,28 @@ class BansheeMessagingService : FirebaseMessagingService() {
                 registrationRepo.updateFcmToken(token)
             }
         }
+    }
+}
+
+/**
+ * Datos de una alerta SEISMIC_ALERT de BANSHEE-OPS, tal como llegaron en el FCM.
+ * Cada campo es null si no vino o no se pudo leer: un dato sísmico que no se
+ * recibió no se reemplaza por un valor supuesto.
+ */
+data class SeismicAlertData(
+    val magnitude: Double?,
+    val depthKm: Double?,
+    val lat: Double?,
+    val lon: Double?,
+    val alertLevel: String?
+) {
+    companion object {
+        fun from(data: Map<String, String>) = SeismicAlertData(
+            magnitude = data["magnitude"]?.toDoubleOrNull(),
+            depthKm = data["depth"]?.toDoubleOrNull(),
+            lat = data["epicenter_lat"]?.toDoubleOrNull(),
+            lon = data["epicenter_lon"]?.toDoubleOrNull(),
+            alertLevel = data["alert_level"]?.takeIf { it.isNotBlank() }
+        )
     }
 }

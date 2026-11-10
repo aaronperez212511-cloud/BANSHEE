@@ -19,7 +19,8 @@ class BootReceiver : BroadcastReceiver() {
 
         Timber.i("BootReceiver: dispositivo reiniciado — verificando estado de alerta BANSHEE")
 
-        // TODO: verificar en DataStore si había una alerta activa antes del reinicio
-        // Si sí → reiniciar BansheeBeaconService automáticamente
+        // shortcut: tras un reinicio la baliza NO se reactiva sola; no se guarda en
+        // DataStore si habia una alerta activa. Mejorar cuando se decida (Aaron)
+        // persistir ese estado y relanzar BansheeBeaconService con startForegroundService().
     }
 }

@@ -12,6 +12,10 @@
          pero se declara el feature para que la Play Store filtre correctamente -->
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="true" />
 
+    <!-- Muestreo de alto ritmo del acelerómetro (>200 Hz) — requerido desde API 31
+         para operar el acelerómetro como geófono a la máxima frecuencia del sensor -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+
     <!-- Micrófono — para TTS feedback y detección de golpes (modo víctima) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

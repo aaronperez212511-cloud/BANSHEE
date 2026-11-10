@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -45,7 +46,8 @@ fun PrivacyConsentScreen(
     onBack: () -> Unit
 ) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
+        // Transparente: se ve el fondo de marca (colores y niebla) que pone BansheeNavHost
+        containerColor = Color.Transparent
     ) { padding ->
         Column(
             modifier = Modifier

@@ -3,7 +3,7 @@
     <string name="app_name">BANSHEE</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_subtitle">Sistema de Baliza Sísmica de Rescate</string>
+    <string name="onboarding_subtitle">Sistema mundial sísmico de rescate</string>
     <string name="onboarding_mode_beacon">MODO BALIZA</string>
     <string name="onboarding_mode_beacon_hint">Estoy atrapado — activar transmisión</string>
     <string name="onboarding_mode_rescuer">MODO RESCATISTA</string>
@@ -23,7 +23,7 @@
     <string name="beacon_phase_ready">Listo para activar</string>
     <string name="beacon_phase_triage_default">Evaluando estado…</string>
     <string name="beacon_phase_transmitting">Transmitiendo\nvía LRA</string>
-    <string name="beacon_tech_modulation">Modulación: CSS Chirp 100→250 Hz</string>
+    <string name="beacon_tech_modulation">Modulación: OOK sobre la resonancia del LRA (CRC-16)</string>
     <string name="beacon_tech_preamble">Preámbulo: Barker-13</string>
     <string name="beacon_tech_interval">Intervalo: cada 30 segundos</string>
     <string name="beacon_tech_wakelock">WakeLock: PARTIAL activo</string>
@@ -43,16 +43,37 @@
     <string name="rescuer_metric_status">Estado</string>
     <string name="rescuer_status_conscious">Consciente</string>
     <string name="rescuer_status_unresponsive">Sin respuesta</string>
+    <!-- D1: la baliza no recibió golpes; %1$s = minutos medidos desde la alerta ("31+" en el tope) -->
+    <string name="rescuer_no_response_minutes">SIN RESPUESTA · hace %1$s min</string>
+    <!-- D1b: contestó al menos Q1 y luego calló; %1$s = minutos medidos desde el último golpe ("31+" en el tope) -->
+    <string name="rescuer_stopped_responding_minutes">DEJÓ DE RESPONDER · hace %1$s min</string>
+    <string name="rescuer_answered_label">Contestó</string>
+    <string name="rescuer_answered_value">%1$d de %2$d preguntas</string>
     <string name="rescuer_metric_snr">SNR</string>
+    <string name="rescuer_local_heard_label">Escuchada</string>
+    <string name="rescuer_local_heard_value">%d veces (este teléfono)</string>
+    <string name="rescuer_local_sync_pending">Compartiendo en el mapa…</string>
+    <string name="rescuer_local_sync_done">Compartida en el mapa</string>
+    <string name="rescuer_local_sync_failed">Sin compartir (sin red o sin sesión): solo en este teléfono</string>
+    <string name="rescuer_local_sync_no_location">Sin compartir (sin ubicación): solo en este teléfono</string>
     <string name="rescuer_metric_position">Posición</string>
     <string name="rescuer_action_located">LOCALIZADA</string>
     <string name="rescuer_action_rescuing">EN RESCATE</string>
 
     <!-- Simulation -->
     <string name="simulation_mode_title">SIMULACIÓN DSP</string>
-    <string name="simulation_depth_label">Profundidad de escombros: %d m</string>
-    <string name="simulation_noise_label">Ruido de fondo: %d dB SNR</string>
-    <string name="simulation_rebar_mesh">Malla de acero (jaula de Faraday)</string>
+    <string name="simulation_distance_label">Distancia horizontal sobre la superficie: %d m</string>
+    <string name="simulation_surface_label">Superficie</string>
+    <string name="simulation_surface_wood">Madera 19 mm</string>
+    <string name="simulation_surface_slab">Losa %d cm</string>
+    <string name="simulation_frequency_label">Frecuencia del motor (resonancia del LRA)</string>
+    <string name="simulation_source_label">Fuerza del motor y ruido del sensor</string>
+    <string name="simulation_source_typical">Referencia baja (1.0 N, 150 µg/√Hz)</string>
+    <string name="simulation_source_best">Referencia alta (1.7 N, 60 µg/√Hz)</string>
+    <string name="simulation_button_map">Mapa de casos</string>
+    <string name="simulation_map_title">QUÉ CASOS LLEGAN A %1$d m · %2$s</string>
+    <string name="simulation_map_legend">Verde = llega en todas las corridas · Ámbar = a veces · Rojo = nunca. Toca una casilla para elegirla. Madera 19 mm es un escenario sin medir. Los valores de fuerza y ruido salen de documentos de fabricantes de otros componentes, no de este teléfono; el resultado es el modelo del simulador, no una medición de campo.</string>
+    <string name="simulation_metric_case">Caso</string>
     <string name="simulation_button_run">Simular</string>
     <string name="simulation_button_sweep">Barrido</string>
     <string name="simulation_result_recovered">SEÑAL RECUPERADA</string>
@@ -63,14 +84,14 @@
     <string name="simulation_metric_attenuation">Atenuación</string>
     <string name="simulation_metric_channel_snr">SNR del canal</string>
     <string name="simulation_metric_ber">Tasa error de bits</string>
-    <string name="simulation_metric_depth">Profundidad</string>
-    <string name="simulation_depth_mesh_suffix"> + malla</string>
+    <string name="simulation_metric_distance">Distancia horizontal</string>
     <string name="simulation_metric_decoded_triage">Triaje decodificado</string>
     <string name="simulation_performance_curve">CURVA DE RENDIMIENTO</string>
-    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = profundidad (1–15 m)</string>
+    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–6 m; más allá es extrapolación sin validar)</string>
 
     <!-- Triage questions -->
-    <string name="triage_q_conscious">¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO.</string>
+    <!-- D3: en esta pregunta 1 o 2 golpes cuentan como SÍ; no hay NO. -->
+    <string name="triage_q_conscious">¿Puedes escucharme? Si me escuchas, golpea el teléfono UNA vez.</string>
     <string name="triage_q_breathing">¿Puedes respirar sin mucha dificultad? UNA vez SÍ, DOS veces NO.</string>
     <string name="triage_q_chest_pain">¿Sientes dolor fuerte en el pecho? UNA vez SÍ, DOS veces NO.</string>
     <string name="triage_q_can_move">¿Puedes mover algún brazo o pierna? UNA vez SÍ, DOS veces NO.</string>
@@ -97,6 +118,8 @@
     <string name="priority_yellow_chip">MODERADA</string>
     <string name="priority_red_chip">CRÍTICA</string>
     <string name="priority_black_chip">CRÍTICA MÁX.</string>
+    <string name="priority_no_response_chip">SIN RESPUESTA</string>
+    <string name="priority_stopped_responding_chip">DEJÓ DE RESPONDER</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCALIZADA</string>
@@ -114,6 +137,13 @@
     <string name="notification_demo_active">Demo activa — %1$s</string>
     <string name="notification_channel_name">BANSHEE Beacon de Emergencia</string>
     <string name="notification_channel_desc">Baliza sísmica activa durante emergencias sísmicas</string>
+
+    <!-- Notificación del modo rescatista: genérica a propósito, nunca muestra triaje ni datos de salud -->
+    <string name="notification_rescuer_title">BANSHEE — Modo rescatista</string>
+    <string name="notification_rescuer_listening">Geófono escuchando</string>
+    <string name="notification_rescuer_stop">Detener</string>
+    <string name="notification_rescuer_channel_name">BANSHEE Modo Rescatista</string>
+    <string name="notification_rescuer_channel_desc">Se muestra mientras el teléfono escucha víctimas con el geófono</string>
 
     <!-- Consent -->
     <string name="consent_title">Privacidad y consentimiento</string>

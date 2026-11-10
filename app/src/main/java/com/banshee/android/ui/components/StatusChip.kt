@@ -16,8 +16,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.banshee.android.R
+import com.banshee.android.core.triage.NoResponsePacket
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
+import com.banshee.android.ui.theme.BansheeNoResponse
 import com.banshee.android.ui.theme.BansheeRed
 import com.banshee.android.ui.theme.BansheeSpacing
 
@@ -83,6 +85,8 @@ fun PriorityChip(priority: String, modifier: Modifier = Modifier) {
         "YELLOW" -> Triple(stringResource(R.string.priority_yellow_chip), BansheeAmber, BansheeIcons.Alarm)
         "GREEN"  -> Triple(stringResource(R.string.priority_green_chip), BansheeGreen, BansheeIcons.Check)
         "BLACK"  -> Triple(stringResource(R.string.priority_black_chip), BansheeBlack, BansheeIcons.Cross)
+        NoResponsePacket.PRIORITY_NAME ->
+            Triple(stringResource(R.string.priority_no_response_chip), BansheeNoResponse, BansheeIcons.Alarm)
         else     -> Triple(priority, BansheeAmber, BansheeIcons.Alarm)
     }
     StatusChip(label = label, color = color, icon = icon, modifier = modifier)

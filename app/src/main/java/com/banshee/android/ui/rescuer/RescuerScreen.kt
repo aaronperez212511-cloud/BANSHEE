@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.R
+import com.banshee.android.core.triage.DecodedPacket
+import com.banshee.android.core.triage.NoResponsePacket
+import com.banshee.android.core.triage.TriageQuestion
 import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
@@ -29,8 +32,10 @@ import com.banshee.android.ui.components.MetricRow
 import com.banshee.android.ui.components.PriorityChip
 import com.banshee.android.ui.components.PrimaryButton
 import com.banshee.android.ui.components.RescueStatusChip
+import com.banshee.android.ui.components.StatusChip
 import com.banshee.android.ui.theme.BansheeAmber
 import com.banshee.android.ui.theme.BansheeGreen
+import com.banshee.android.ui.theme.BansheeNoResponse
 import com.banshee.android.ui.theme.BansheeRed
 import com.banshee.android.ui.theme.BansheeSpacing
 
@@ -51,6 +56,11 @@ fun RescuerScreen(
     viewModel: RescuerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Victimas decodificadas aqui primero (funcionan sin red); del mapa compartido
+    // solo las que no subio este mismo telefono, para no duplicarlas.
+    val localDocIds = uiState.localVictims.mapNotNull { it.sharedDocId }.toSet()
+    val remoteVictims = uiState.sharedVictims.filter { it.id !in localDocIds }
+    val totalVictims = uiState.localVictims.size + remoteVictims.size
 
     // Micro-animación de entrada sobria del encabezado técnico
     var visible by remember { mutableStateOf(false) }
@@ -103,7 +113,7 @@ fun RescuerScreen(
 
         // Visualizador de señal sísmica
         SeismicSignalVisualizer(
-            signalLevel = uiState.currentSignalLevel,
+            history = uiState.signalHistory,
             isListening = uiState.isListening,
             modifier = Modifier
                 .fillMaxWidth()
@@ -146,7 +156,7 @@ fun RescuerScreen(
                 letterSpacing = 2.sp
             )
             Text(
-                text = stringResource(R.string.rescuer_detected_count, uiState.sharedVictims.size),
+                text = stringResource(R.string.rescuer_detected_count, totalVictims),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             )
@@ -155,7 +165,7 @@ fun RescuerScreen(
         Spacer(Modifier.height(BansheeSpacing.sm))
 
         // Lista priorizada de víctimas del mapa compartido
-        if (uiState.sharedVictims.isEmpty()) {
+        if (totalVictims == 0) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -177,7 +187,13 @@ fun RescuerScreen(
                 verticalArrangement = Arrangement.spacedBy(BansheeSpacing.sm),
                 modifier = Modifier.weight(1f)
             ) {
-                items(uiState.sharedVictims, key = { it.id }) { victim ->
+                // Mismo orden que el mapa compartido (priorityCode descendente):
+                // "sin respuesta" y "dejó de responder" (4) quedan arriba de todo. Orden estable:
+                // dentro de cada código, la más reciente primero.
+                items(uiState.localVictims.sortedByDescending { it.packet.priorityCode }, key = { it.key }) { local ->
+                    LocalVictimCard(local)
+                }
+                items(remoteVictims, key = { it.id }) { victim ->
                     VictimMapCard(
                         victim = victim,
                         onAdvanceStatus = {
@@ -204,6 +220,7 @@ private fun VictimMapCard(
         "YELLOW" -> BansheeAmber
         "GREEN"  -> BansheeGreen
         "BLACK"  -> Color(0xFF8E8E93)
+        NoResponsePacket.PRIORITY_NAME -> BansheeNoResponse
         else     -> BansheeAmber
     }
 
@@ -217,7 +234,16 @@ private fun VictimMapCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                PriorityChip(priority = victim.priority)
+                if (victim.stoppedResponding) {
+                    // D1b en el mapa compartido: Firestore no guarda los minutos.
+                    StatusChip(
+                        label = stringResource(R.string.priority_stopped_responding_chip),
+                        color = BansheeNoResponse,
+                        icon = BansheeIcons.Alarm
+                    )
+                } else {
+                    PriorityChip(priority = victim.priority)
+                }
                 Spacer(Modifier.height(BansheeSpacing.xs))
                 MetricRow(
                     label = stringResource(R.string.rescuer_metric_status),
@@ -275,11 +301,13 @@ private fun RescueStatusControl(status: String, onClick: () -> Unit) {
 }
 
 /**
- * Visualizador de osciloscopio sísmico — señal del acelerómetro en tiempo real.
+ * Nivel sismico en vivo: energia REAL del acelerometro en dB sobre el piso de
+ * ruido, un punto cada 25 ms (ultimos 4 s). Cada simbolo OOK de una baliza
+ * aparece como un escalon de 200 ms. No se dibuja ninguna onda sintetica.
  */
 @Composable
 fun SeismicSignalVisualizer(
-    signalLevel: Float,
+    history: List<Float>,
     isListening: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -288,31 +316,111 @@ fun SeismicSignalVisualizer(
     Canvas(modifier = modifier) {
         val width = size.width
         val height = size.height
-        val midY = height / 2f
+        val baseY = height * 0.95f
 
         drawLine(
             color = color.copy(alpha = 0.3f),
-            start = Offset(0f, midY),
-            end = Offset(width, midY),
+            start = Offset(0f, baseY),
+            end = Offset(width, baseY),
             strokeWidth = 1f
         )
 
-        if (isListening && signalLevel > 0f) {
-            val amplitude = (signalLevel * height * 0.4f).coerceAtMost(height * 0.45f)
-            val segments = 60
-            for (i in 0 until segments) {
-                val x1 = (i.toFloat() / segments) * width
-                val x2 = ((i + 1).toFloat() / segments) * width
-                val phase = (i.toFloat() / segments) * Math.PI * 8
-                val y1 = midY - amplitude * Math.sin(phase).toFloat()
-                val y2 = midY - amplitude * Math.sin(phase + Math.PI / segments * 8).toFloat()
+        if (isListening && history.isNotEmpty()) {
+            val n = com.banshee.android.core.seismic.SeismicReceiver.HISTORY_BINS
+            val step = width / n
+            val offset = n - history.size
+            for (i in history.indices) {
+                val x = (offset + i) * step
+                val top = baseY - history[i] * height * 0.9f
                 drawLine(
                     color = color,
-                    start = Offset(x1, y1),
-                    end = Offset(x2, y2),
-                    strokeWidth = 2f
+                    start = Offset(x, baseY),
+                    end = Offset(x, top),
+                    strokeWidth = step.coerceAtLeast(1f)
                 )
             }
         }
+    }
+}
+/**
+ * Victima decodificada por el geofono de ESTE telefono (CRC-16 valido).
+ * Se muestra aunque no haya red; indica si ya se compartio en el mapa.
+ */
+@Composable
+private fun LocalVictimCard(local: LocalVictim) {
+    val packet = local.packet
+    val priorityColor = when (packet) {
+        is DecodedPacket.NoResponse, is DecodedPacket.StoppedResponding -> BansheeNoResponse
+        is DecodedPacket.Triage -> when (packet.result.priority.name) {
+            "RED"    -> BansheeRed
+            "YELLOW" -> BansheeAmber
+            "GREEN"  -> BansheeGreen
+            "BLACK"  -> Color(0xFF8E8E93)
+            else     -> BansheeAmber
+        }
+    }
+    BansheeCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = priorityColor.copy(alpha = 0.15f)
+    ) {
+        when (packet) {
+            is DecodedPacket.NoResponse -> {
+                // Minutos medidos por la baliza; 31 es el tope de 5 bits.
+                val minutes = if (packet.minutes >= NoResponsePacket.MAX_MINUTES) "${packet.minutes}+"
+                              else packet.minutes.toString()
+                StatusChip(
+                    label = stringResource(R.string.rescuer_no_response_minutes, minutes),
+                    color = BansheeNoResponse,
+                    icon = BansheeIcons.Alarm
+                )
+                // Sin respuesta no hay estado que mostrar: no se inventa.
+            }
+            is DecodedPacket.StoppedResponding -> {
+                // Minutos medidos desde el último golpe; 31 es el tope de 5 bits.
+                val minutes = if (packet.minutes >= NoResponsePacket.MAX_MINUTES) "${packet.minutes}+"
+                              else packet.minutes.toString()
+                StatusChip(
+                    label = stringResource(R.string.rescuer_stopped_responding_minutes, minutes),
+                    color = BansheeNoResponse,
+                    icon = BansheeIcons.Alarm
+                )
+                Spacer(Modifier.height(BansheeSpacing.xs))
+                // Solo cuántas contestó: las respuestas no viajan en el paquete.
+                MetricRow(
+                    label = stringResource(R.string.rescuer_answered_label),
+                    value = stringResource(R.string.rescuer_answered_value,
+                        packet.answered, TriageQuestion.entries.size)
+                )
+            }
+            is DecodedPacket.Triage -> {
+                PriorityChip(priority = packet.result.priority.name)
+                Spacer(Modifier.height(BansheeSpacing.xs))
+                MetricRow(
+                    label = stringResource(R.string.rescuer_metric_status),
+                    value = if (packet.result.conscious) stringResource(R.string.rescuer_status_conscious)
+                            else stringResource(R.string.rescuer_status_unresponsive)
+                )
+            }
+        }
+        MetricRow(
+            label = stringResource(R.string.rescuer_metric_snr),
+            value = if (local.snrDb.isNaN()) "-" else "${"%.1f".format(local.snrDb)} dB"
+        )
+        MetricRow(
+            label = stringResource(R.string.rescuer_local_heard_label),
+            value = stringResource(R.string.rescuer_local_heard_value, local.timesHeard)
+        )
+        Text(
+            text = stringResource(
+                when (local.sync) {
+                    SyncState.PENDING     -> R.string.rescuer_local_sync_pending
+                    SyncState.SYNCED      -> R.string.rescuer_local_sync_done
+                    SyncState.FAILED      -> R.string.rescuer_local_sync_failed
+                    SyncState.NO_LOCATION -> R.string.rescuer_local_sync_no_location
+                }
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
     }
 }

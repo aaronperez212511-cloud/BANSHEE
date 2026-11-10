@@ -2,8 +2,10 @@ package com.banshee.android.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MyLocation
@@ -12,6 +14,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.material.icons.filled.SignalCellularOff
 import androidx.compose.material.icons.filled.Stop
@@ -31,6 +34,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 object BansheeIcons {
     /** Alerta/baliza — modo víctima transmitiendo. */
     val Alarm: ImageVector = Icons.Filled.Warning
+
+    /** Reloj de alarma — botón del modo baliza en la pantalla de inicio. */
+    val Beacon: ImageVector = Icons.Filled.Alarm
+
+    /** Reloj de arena — registro en curso (fijo: la interfaz no se anima). */
+    val Wait: ImageVector = Icons.Filled.HourglassTop
+
+    /** Escudo — protección del dispositivo (registro de alertas). */
+    val Shield: ImageVector = Icons.Filled.Security
 
     /** Llamado/difusión de emergencia — encabezado de baliza. */
     val Campaign: ImageVector = Icons.Filled.Campaign

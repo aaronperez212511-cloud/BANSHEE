@@ -62,8 +62,10 @@ class StaLtaDetector(
     // Estado de disparo (histéresis para no re-disparar durante el mismo evento)
     private var triggered = false
 
-    // Durante el arranque, dejar estabilizar la LTA antes de permitir disparos
-    private val warmupSamples: Long = nLta.toLong()
+    // Warmup corto (1 s): la LTA exponencial converge rápido desde la primera
+    // muestra. Bloquear una LTA completa (3 s) dejaría ciegos los primeros
+    // golpes de una víctima que responde de inmediato.
+    private val warmupSamples: Long = (sampleRateHz * 1.0).toLong()
 
     /**
      * Procesa una muestra de aceleración y devuelve si se detectó el INICIO
@@ -114,6 +116,26 @@ class StaLtaDetector(
             isInEvent = triggered
         )
     }
+
+    /**
+     * Reanuda el detector desde un ruido de fondo conocido: STA = LTA = [lta],
+     * sin evento abierto y sin repetir el warmup. Se usa al salir de una pausa
+     * (p.ej. la vibracion de confirmacion): si se reanudara con el STA congelado
+     * en el nivel del golpe, el detector seguiria "dentro" de ese evento y el
+     * siguiente golpe real no dispararia.
+     */
+    fun restartFrom(lta: Double) {
+        sta = lta
+        this.lta = lta
+        initialized = true
+        triggered = false
+        // El fondo ya es conocido: no repetir el warmup aunque venga de reset()
+        if (sampleCount < warmupSamples) sampleCount = warmupSamples
+    }
+
+    /** true cuando ya paso el warmup y un disparo cuenta. */
+    val isWarmedUp: Boolean
+        get() = sampleCount >= warmupSamples
 
     /**
      * Reinicia el detector. Útil al empezar una nueva pregunta de triaje.
