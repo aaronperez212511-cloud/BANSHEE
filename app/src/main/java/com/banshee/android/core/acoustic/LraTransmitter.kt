@@ -101,7 +101,8 @@ class LraTransmitter @Inject constructor(
     private fun logHardwareOnce() {
         if (hardwareLogged) return
         hardwareLogged = true
-        val resonance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // getResonantFrequency() existe desde API 34 (Android 14); antes no hay como leerla y queda NaN.
+        val resonance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             vibrator.resonantFrequency  // NaN si el fabricante no lo reporta
         } else Float.NaN
         Timber.i("LRA: resonancia=${resonance} Hz, controlAmplitud=${vibrator.hasAmplitudeControl()}")
