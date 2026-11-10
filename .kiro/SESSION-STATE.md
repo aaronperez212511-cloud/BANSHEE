@@ -115,10 +115,12 @@ NO infrasonido (infrasonido es <20 Hz). No usar esa palabra en codigo, comentari
   anterior banshee-ops con org tenia Organization Policies que bloqueaban Artifact Registry y
   hacian fallar el deploy; se resolvio migrando a proyecto sin org).
 - 4 Cloud Functions (Node 22, us-central1): pollUsgsFeed (scheduler cada 1 min, feeds USGS),
-  simulateEarthquake (inyecta sismo demo por el pipeline real; token demo en Secret Manager, nunca en el repo),
-  registerDevice, updateDeviceToken.
+  simulateEarthquake (inyecta sismo demo por el pipeline real), registerDevice, updateDeviceToken.
+- Token demo de simulateEarthquake: en `main` (PR #11, 10 nov) se lee solo de Secret Manager, sin valor por defecto. La version
+  DESPLEGADA es del 7 nov: no tiene el secreto BANSHEE_DEMO_TOKEN y acepta el valor fijo que quedo en el historial de git
+  (verificado el 10 nov con `gcloud functions describe`; issue S3, #4 de BANSHEE-OPS).
 - Firestore colecciones: devices, processed_earthquakes, sent_alerts, detected_victims
-  (mapa compartido LOCATED->RESCUING->RESCUED). Reglas de seguridad desplegadas.
+  (mapa compartido LOCATED->RESCUING->RESCUED). Reglas desplegadas: las del 7 nov. Las de `main` (PR #11) NO estan desplegadas.
 - processed_earthquakes se esta poblando con sismos REALES del USGS (Japon, Nicaragua, Ecuador,
   Filipinas, etc.). 1.6K invocaciones/7dias, 0 errores. Esto es verificable en vivo para el demo.
 - Autenticacion anonima HABILITADA (+ Google, que no usamos).
@@ -391,13 +393,13 @@ Cada dato de este bloque sale de un comando o archivo; el detalle esta en `docs/
 Auditoria de datos genericos: `docs/auditoria-datos-genericos.md` (aplica §0).
 
 ESTADO
-- Rama `feat/ook-pivot`, PR #23 (borrador). v0.3.0 (versionCode 3) instalada en NOTE 60 (Android 15) y Realme RMX2195 (Android 11).
+- Rama `main` (PR #23 fusionado el 10 nov, merge `d9665f3`; `feat/ook-pivot` ya esta dentro). v0.3.0 (versionCode 3) instalada en NOTE 60 (Android 15) y Realme RMX2195 (Android 11).
 - Pantalla de inicio opcion A con el cartel real de la imagen, niebla en todas las pantallas, unica animacion: ondas del telefono.
 - `TapDetector` (Kotlin puro) con piso de golpe `TAP_MIN_DYNAMIC_MS2 = 0.25` m/s2 (antes 2.0).
 - `BansheeRescuerService` EXISTE (estaba declarado en el manifiesto y nunca se habia escrito): servicio en primer plano + WakeLock
   del modo rescatista. Su notificacion es generica y NO lleva triaje, prioridad ni ubicacion (decision de consentimiento: el estado de
   salud solo debe verlo quien tenga cuenta de rescatista). `SeismicReceiver.isListening` es la unica fuente de verdad de la escucha.
-- `lintDebug`: 0 errores (antes 2: `MissingClass` de este servicio y una llamada API 34 protegida con API 31). 62 pruebas unitarias.
+- `lintDebug`: 0 errores (antes 2: `MissingClass` de este servicio y una llamada API 34 protegida con API 31). Pruebas unitarias: 65, 0 fallos, en `8a6c39d` (testDebugUnitTest, 10 nov).
 
 MEDIDO HOY
 - Sensores: NOTE 60 = `acc_mir3da` MiraMems, resolucion 0.00957 m/s2, +-8 g; Realme = `KX120` Kionix, 0.00239 m/s2, +-8 g.
@@ -423,3 +425,14 @@ SEGURIDAD/CONSENTIMIENTO (hallazgo, sin cambiar)
   plan de cuentas aparte para rescatistas. Decision pendiente del dueño; el modo rescatista hoy no exige ninguna cuenta.
 - Plan (10 nov): `docs/plan-cuentas-rescatista-y-reglas.md`. Es solo un plan: no se cambio codigo ni se desplego nada. Faltan las decisiones D1 a D6 del dueño
   y saber que es "la carpeta de secretos" (no existe una con ese nombre en los repos; lo mas parecido es Secret Manager).
+
+INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
+- BANSHEE: PR #23 fusionado en `main` (merge `d9665f3`) despues de correr `testDebugUnitTest` sobre `8a6c39d`: 65 pruebas,
+  0 fallos. El arbol de `main` es identico al de `8a6c39d`.
+- BANSHEE-OPS: PR #11 fusionado en `main` (merge `4cebf65`) despues de `tsc --noEmit` sin errores y `npm run test:rules` sobre
+  `60841cf`: 29 pruebas, 0 fallos, en el emulador de Firestore. El emulador exige JDK 21 y aqui JAVA_HOME es JDK 17: para esa
+  corrida usar `C:\Users\ferna\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`.
+- NADA DESPLEGADO. Produccion sigue con funciones y reglas del 7 nov. Para desplegar `main` primero tiene que existir el secreto
+  BANSHEE_DEMO_TOKEN con un valor nuevo (el viejo esta en el historial, issue S3, #4). Decision pendiente del dueño.
+- Siguen abiertos los issues de la app (#4 a #21) y del backend (#2 a #10). Los marcados `arreglado-en-rama` ya estan en `main`;
+  varios piden verificarse en el telefono antes de cerrarse (§0).
