@@ -51,8 +51,9 @@ import kotlin.math.abs
  * Q1 no tiene NO (D3, decisión de Aaron): quien golpea dos veces para decir
  * "no te escucho" sí escuchó, así que está consciente. Las cinco preguntas se
  * hacen siempre, en orden, y ninguna viaja como `false` sin preguntarse.
- * Si Q1 se queda sin golpes [NoResponsePacket.SILENT_ROUNDS] rondas seguidas,
- * se avisa al servicio para que transmita el paquete "sin respuesta" (D1).
+ * Si una pregunta se queda sin golpes [NoResponsePacket.SILENT_ROUNDS] rondas
+ * seguidas, se avisa al servicio para que transmita un aviso de silencio: "sin
+ * respuesta" si fue Q1 (D1), "dejó de responder" si ya contestó Q1 (D1b).
  *
  * Resultado → TriageResult (3 bits de prioridad + flags de estado)
  */
@@ -115,10 +116,18 @@ class TriageEngine @Inject constructor(
     // distinto (1 o 2 golpes = SÍ) que el resto (1 = SÍ, 2 = NO).
     private var tapQuestion: TriageQuestion? = null
 
-    // Rondas de Q1 sin golpes (D1) y a quién avisar cuando cambia si hay que
-    // transmitir "sin respuesta".
+    // Rondas sin golpes de la pregunta en curso (D1/D1b) y a quién avisar
+    // cuando cambia el aviso de silencio que hay que transmitir.
     private var noResponseWatch = NoResponseWatch()
-    private var onNoResponseChanged: ((Boolean) -> Unit)? = null
+    private var onSilenceChanged: ((SilenceAlert?) -> Unit)? = null
+
+    /**
+     * Reloj monótono (SystemClock.elapsedRealtime, ms) del último golpe
+     * detectado, válido o ambiguo. 0 = ninguno. El servicio lo lee en cada
+     * vuelta para los minutos de "dejó de responder" (D1b).
+     */
+    @Volatile var lastTapElapsedMs = 0L
+        private set
 
     // Resultado de triaje acumulado
     private val triageAnswers = mutableMapOf<TriageQuestion, Boolean>()
@@ -165,17 +174,18 @@ class TriageEngine @Inject constructor(
      * Inicia la secuencia de triaje completa.
      * Reproduce el mensaje de orientación inicial y luego recorre el árbol de preguntas.
      *
-     * @param onNoResponseChanged true cuando Q1 lleva [NoResponsePacket.SILENT_ROUNDS]
-     *        rondas seguidas sin golpes (hay que transmitir "sin respuesta");
-     *        false cuando la víctima por fin responde Q1 (hay que dejar de hacerlo).
+     * @param onSilenceChanged el aviso a transmitir cuando una pregunta lleva
+     *        [NoResponsePacket.SILENT_ROUNDS] rondas seguidas sin golpes
+     *        ([SilenceAlert.NoResponse] en Q1, [SilenceAlert.StoppedResponding]
+     *        después); null cuando la víctima vuelve a responder (dejar de hacerlo).
      * @param onComplete resultado real al terminar las cinco preguntas
      */
     fun startTriageSequence(
-        onNoResponseChanged: (Boolean) -> Unit,
+        onSilenceChanged: (SilenceAlert?) -> Unit,
         onComplete: (TriageResult) -> Unit
     ) {
         cancelPreviousFlow()
-        this.onNoResponseChanged = onNoResponseChanged
+        this.onSilenceChanged = onSilenceChanged
         triageAnswers.clear()
         awaitingResponse = false
         tapCount = 0
@@ -199,29 +209,29 @@ class TriageEngine @Inject constructor(
         decisionToken++
         onResponseCallback = null
         onRepeatCallback = null
-        onNoResponseChanged = null
+        onSilenceChanged = null
         noResponseWatch = NoResponseWatch()
+        lastTapElapsedMs = 0L
     }
 
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
         _currentQuestion.value = question
-        val isFirst = question == TriageQuestion.CONSCIOUS
         speak(context.getString(question.promptRes)) {
             awaitTapResponse(
                 question = question,
                 timeoutMs = TAP_TIMEOUT_MS,
                 onTimeout = {
                     // Nunca asumir: repetir la misma pregunta hasta obtener golpes reales
-                    if (isFirst) updateNoResponse(noResponseWatch.afterSilentRound())
+                    updateNoResponse(noResponseWatch.afterSilentRound())
                     askQuestion(question, onComplete)
                 },
                 onAmbiguous = {
                     // 3+ golpes: hubo golpes, pero no son respuesta. Se repite.
-                    if (isFirst) updateNoResponse(noResponseWatch.afterAmbiguousTaps())
+                    updateNoResponse(noResponseWatch.afterAmbiguousTaps())
                     askQuestion(question, onComplete)
                 }
             ) { answered ->
-                if (isFirst) updateNoResponse(noResponseWatch.afterAnswer())
+                updateNoResponse(noResponseWatch.afterAnswer())
                 triageAnswers[question] = answered
 
                 val nextQuestion = nextQuestion(question)
@@ -239,13 +249,13 @@ class TriageEngine @Inject constructor(
         }
     }
 
-    /** Guarda el nuevo estado de D1 y avisa al servicio solo si cambió si hay que transmitir. */
+    /** Guarda el nuevo estado de D1/D1b y avisa al servicio solo si cambió el aviso a transmitir. */
     private fun updateNoResponse(next: NoResponseWatch) {
-        val wasSignaling = noResponseWatch.signaling
+        val previous = noResponseWatch.alert
         noResponseWatch = next
-        if (next.signaling != wasSignaling) {
-            Timber.i("TriageEngine: sin respuesta en Q1 -> transmitir=${next.signaling}")
-            onNoResponseChanged?.invoke(next.signaling)
+        if (next.alert != previous) {
+            Timber.i("TriageEngine: aviso de silencio -> ${next.alert}")
+            onSilenceChanged?.invoke(next.alert)
         }
     }
 
@@ -402,6 +412,7 @@ class TriageEngine @Inject constructor(
         }
 
         if (!tapped) return
+        lastTapElapsedMs = android.os.SystemClock.elapsedRealtime()
         tapCount++
         confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
         Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")

@@ -193,6 +193,9 @@ class RescuerViewModel @Inject constructor(
         fun victimKey(decoded: DecodedPacket, rawBytes: ByteArray): String = when (decoded) {
             is DecodedPacket.Triage -> rawBytes.joinToString("") { "%02x".format(it) }
             is DecodedPacket.NoResponse -> "noresp-" + rawBytes.drop(1).joinToString("") { "%02x".format(it) }
+            // D1b: igual, por bytes 1-2 (contestadas + inicio de la alerta). Si
+            // vuelve a callar tras contestar otra, es otra tarjeta: otro estado.
+            is DecodedPacket.StoppedResponding -> "stopped-" + rawBytes.drop(1).joinToString("") { "%02x".format(it) }
         }
     }
 }

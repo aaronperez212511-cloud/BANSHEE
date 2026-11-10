@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import com.banshee.android.R
 import com.banshee.android.core.acoustic.LraTransmitter
 import com.banshee.android.core.triage.NoResponsePacket
+import com.banshee.android.core.triage.SilenceAlert
 import com.banshee.android.core.triage.TriageEngine
 import com.banshee.android.core.triage.TriageResult
 import dagger.hilt.android.AndroidEntryPoint
@@ -130,11 +131,11 @@ class BansheeBeaconService : Service() {
             serviceScope.launch {
                 delay(1000)
                 triageEngine.startTriageSequence(
-                    onNoResponseChanged = { silent ->
-                        // D1: Q1 lleva 3 rondas sin golpes -> transmitir "sin respuesta"
-                        // mientras se sigue preguntando. Si responde, se calla hasta
-                        // tener el triaje real.
-                        transmit(if (silent) OutgoingPacket.NoResponse else null)
+                    onSilenceChanged = { alert ->
+                        // D1/D1b: una pregunta lleva 3 rondas sin golpes -> transmitir
+                        // el aviso mientras se sigue preguntando la misma. Si responde,
+                        // se calla hasta el siguiente silencio o el triaje real.
+                        transmit(alert?.let { OutgoingPacket.Silence(it) })
                     }
                 ) { result ->
                     triageResult = result
@@ -174,8 +175,9 @@ class BansheeBeaconService : Service() {
      * (conserva batería). Un paquete nuevo reinicia el bucle para salir de
      * inmediato; null lo detiene.
      *
-     * El bucle lee [currentPacket] en cada vuelta. El paquete "sin respuesta"
-     * se arma en cada vuelta con los minutos medidos en ese momento.
+     * El bucle lee [currentPacket] en cada vuelta. Los avisos de silencio se
+     * arman en cada vuelta con los minutos medidos en ese momento: desde la
+     * alerta ("sin respuesta") o desde el último golpe ("dejó de responder").
      */
     private fun transmit(packet: OutgoingPacket?) {
         currentPacket = packet
@@ -196,12 +198,20 @@ class BansheeBeaconService : Service() {
 
         transmissionJob = serviceScope.launch {
             while (isActive && isTransmitting) {
+                val now = SystemClock.elapsedRealtime()
                 val bytes = when (val p = currentPacket) {
                     is OutgoingPacket.Triage -> p.bytes
-                    OutgoingPacket.NoResponse -> NoResponsePacket.toBytes(
-                        NoResponsePacket.minutesSince(alertStartElapsedMs, SystemClock.elapsedRealtime()),
-                        alertStartWallMs
-                    )
+                    is OutgoingPacket.Silence -> when (val alert = p.alert) {
+                        SilenceAlert.NoResponse -> NoResponsePacket.toBytes(
+                            NoResponsePacket.minutesSince(alertStartElapsedMs, now),
+                            alertStartWallMs
+                        )
+                        is SilenceAlert.StoppedResponding -> NoResponsePacket.stoppedRespondingBytes(
+                            NoResponsePacket.minutesSince(triageEngine.lastTapElapsedMs, now),
+                            alert.answered,
+                            alertStartWallMs
+                        )
+                    }
                     null -> break
                 }
                 lraTransmitter.transmitPacket(bytes)
@@ -309,10 +319,10 @@ class BansheeBeaconService : Service() {
         shutdown()
     }
 
-    /** Qué manda el bucle de transmisión: el triaje real ya empaquetado, o "sin respuesta" (D1). */
+    /** Qué manda el bucle de transmisión: el triaje real ya empaquetado, o un aviso de silencio (D1/D1b). */
     private sealed interface OutgoingPacket {
         class Triage(val bytes: ByteArray) : OutgoingPacket
-        object NoResponse : OutgoingPacket
+        class Silence(val alert: SilenceAlert) : OutgoingPacket
     }
 
     /** Con que se arranco la baliza: nada, el demo guionizado o una alerta real (FCM). */

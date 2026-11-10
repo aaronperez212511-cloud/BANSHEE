@@ -6,6 +6,7 @@ import com.banshee.android.core.triage.TriageDecoder
 import com.banshee.android.core.triage.TriagePriority
 import com.banshee.android.core.triage.TriageResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +63,44 @@ class TriagePacketTest {
         val b = NoResponsePacket.toBytes(20, 1_762_000_000_000L)
         assertEquals(a[1], b[1])
         assertEquals(a[2], b[2])
+    }
+
+    /** D1b: cada minuto 0-31 y cada cuenta 1-4 de contestadas vuelve igual. */
+    @Test
+    fun stoppedRespondingSurvivesRoundTrip() {
+        val starts = listOf(0L, 1_700_000_000_000L, 0xFFFFL * 1000, 1_762_000_000_000L)
+        for (start in starts) {
+            for (answered in NoResponsePacket.MIN_ANSWERED..NoResponsePacket.MAX_ANSWERED) {
+                for (minutes in 0..NoResponsePacket.MAX_MINUTES) {
+                    val bytes = NoResponsePacket.stoppedRespondingBytes(minutes, answered, start)
+                    assertEquals("bit 7 reservado en 0", 0, bytes[0].toInt() and 0x80)
+                    assertEquals("min=$minutes ans=$answered start=$start",
+                        DecodedPacket.StoppedResponding(minutes, answered), TriageDecoder.decode(bytes))
+                }
+            }
+        }
+    }
+
+    /** D1b: el inicio de la alerta (14 bits) es el mismo que en "sin respuesta" de esa baliza. */
+    @Test
+    fun stoppedRespondingKeepsAlertStart() {
+        val start = 1_762_000_000_000L
+        val d1 = NoResponsePacket.toBytes(3, start)
+        for (answered in 1..4) {
+            val d1b = NoResponsePacket.stoppedRespondingBytes(7, answered, start)
+            assertEquals(d1[1].toInt() and 0x3F, d1b[1].toInt() and 0x3F)
+            assertEquals(d1[2], d1b[2])
+        }
+    }
+
+    /** D1b: 0 o 5 contestadas no tienen paquete (0 = "sin respuesta", 5 = triaje real). */
+    @Test
+    fun stoppedRespondingRejectsAnsweredOutOfRange() {
+        for (answered in listOf(0, 5)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                NoResponsePacket.stoppedRespondingBytes(1, answered, 0L)
+            }
+        }
     }
 
     /** D1: minutos medidos, enteros hacia abajo, con tope de 31 (5 bits). */

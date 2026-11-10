@@ -45,6 +45,10 @@
     <string name="rescuer_status_unresponsive">Sin respuesta</string>
     <!-- D1: la baliza no recibió golpes; %1$s = minutos medidos desde la alerta ("31+" en el tope) -->
     <string name="rescuer_no_response_minutes">SIN RESPUESTA · hace %1$s min</string>
+    <!-- D1b: contestó al menos Q1 y luego calló; %1$s = minutos medidos desde el último golpe ("31+" en el tope) -->
+    <string name="rescuer_stopped_responding_minutes">DEJÓ DE RESPONDER · hace %1$s min</string>
+    <string name="rescuer_answered_label">Contestó</string>
+    <string name="rescuer_answered_value">%1$d de %2$d preguntas</string>
     <string name="rescuer_metric_snr">SNR</string>
     <string name="rescuer_local_heard_label">Escuchada</string>
     <string name="rescuer_local_heard_value">%d veces (este teléfono)</string>
@@ -105,6 +109,7 @@
     <string name="priority_red_chip">CRÍTICA</string>
     <string name="priority_black_chip">CRÍTICA MÁX.</string>
     <string name="priority_no_response_chip">SIN RESPUESTA</string>
+    <string name="priority_stopped_responding_chip">DEJÓ DE RESPONDER</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCALIZADA</string>

@@ -45,6 +45,10 @@
     <string name="rescuer_status_unresponsive">Unresponsive</string>
     <!-- D1: the beacon heard no taps; %1$s = minutes measured since the alert ("31+" at the cap) -->
     <string name="rescuer_no_response_minutes">NO RESPONSE · %1$s min ago</string>
+    <!-- D1b: answered at least Q1, then went silent; %1$s = minutes measured since the last tap ("31+" at the cap) -->
+    <string name="rescuer_stopped_responding_minutes">STOPPED RESPONDING · %1$s min ago</string>
+    <string name="rescuer_answered_label">Answered</string>
+    <string name="rescuer_answered_value">%1$d of %2$d questions</string>
     <string name="rescuer_metric_snr">SNR</string>
     <string name="rescuer_local_heard_label">Heard</string>
     <string name="rescuer_local_heard_value">%d times (this phone)</string>
@@ -105,6 +109,7 @@
     <string name="priority_red_chip">CRITICAL</string>
     <string name="priority_black_chip">MAX CRITICAL</string>
     <string name="priority_no_response_chip">NO RESPONSE</string>
+    <string name="priority_stopped_responding_chip">STOPPED RESPONDING</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCATED</string>

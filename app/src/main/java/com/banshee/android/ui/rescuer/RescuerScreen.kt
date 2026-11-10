@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.R
 import com.banshee.android.core.triage.DecodedPacket
 import com.banshee.android.core.triage.NoResponsePacket
+import com.banshee.android.core.triage.TriageQuestion
 import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
@@ -187,7 +188,7 @@ fun RescuerScreen(
                 modifier = Modifier.weight(1f)
             ) {
                 // Mismo orden que el mapa compartido (priorityCode descendente):
-                // "sin respuesta" (4) queda arriba de YELLOW y GREEN. Orden estable:
+                // "sin respuesta" y "dejó de responder" (4) quedan arriba de todo. Orden estable:
                 // dentro de cada código, la más reciente primero.
                 items(uiState.localVictims.sortedByDescending { it.packet.priorityCode }, key = { it.key }) { local ->
                     LocalVictimCard(local)
@@ -233,7 +234,16 @@ private fun VictimMapCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                PriorityChip(priority = victim.priority)
+                if (victim.stoppedResponding) {
+                    // D1b en el mapa compartido: Firestore no guarda los minutos.
+                    StatusChip(
+                        label = stringResource(R.string.priority_stopped_responding_chip),
+                        color = BansheeNoResponse,
+                        icon = BansheeIcons.Alarm
+                    )
+                } else {
+                    PriorityChip(priority = victim.priority)
+                }
                 Spacer(Modifier.height(BansheeSpacing.xs))
                 MetricRow(
                     label = stringResource(R.string.rescuer_metric_status),
@@ -340,7 +350,7 @@ fun SeismicSignalVisualizer(
 private fun LocalVictimCard(local: LocalVictim) {
     val packet = local.packet
     val priorityColor = when (packet) {
-        is DecodedPacket.NoResponse -> BansheeNoResponse
+        is DecodedPacket.NoResponse, is DecodedPacket.StoppedResponding -> BansheeNoResponse
         is DecodedPacket.Triage -> when (packet.result.priority.name) {
             "RED"    -> BansheeRed
             "YELLOW" -> BansheeAmber
@@ -364,6 +374,23 @@ private fun LocalVictimCard(local: LocalVictim) {
                     icon = BansheeIcons.Alarm
                 )
                 // Sin respuesta no hay estado que mostrar: no se inventa.
+            }
+            is DecodedPacket.StoppedResponding -> {
+                // Minutos medidos desde el último golpe; 31 es el tope de 5 bits.
+                val minutes = if (packet.minutes >= NoResponsePacket.MAX_MINUTES) "${packet.minutes}+"
+                              else packet.minutes.toString()
+                StatusChip(
+                    label = stringResource(R.string.rescuer_stopped_responding_minutes, minutes),
+                    color = BansheeNoResponse,
+                    icon = BansheeIcons.Alarm
+                )
+                Spacer(Modifier.height(BansheeSpacing.xs))
+                // Solo cuántas contestó: las respuestas no viajan en el paquete.
+                MetricRow(
+                    label = stringResource(R.string.rescuer_answered_label),
+                    value = stringResource(R.string.rescuer_answered_value,
+                        packet.answered, TriageQuestion.entries.size)
+                )
             }
             is DecodedPacket.Triage -> {
                 PriorityChip(priority = packet.result.priority.name)

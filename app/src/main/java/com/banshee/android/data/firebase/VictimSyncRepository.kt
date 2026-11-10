@@ -70,6 +70,12 @@ class VictimSyncRepository @Inject constructor(
                 // Sin respuesta no hay estado que subir: no se manda ningún flag
                 // de triaje (sería inventarlo). Las reglas los aceptan opcionales.
                 is DecodedPacket.NoResponse -> victim["priority"] = NoResponsePacket.PRIORITY_NAME
+                // D1b: mismo NO_RESPONSE (mismo orden en el mapa) + la marca de que
+                // sí contestó antes. Sus respuestas no viajan en el paquete.
+                is DecodedPacket.StoppedResponding -> {
+                    victim["priority"] = NoResponsePacket.PRIORITY_NAME
+                    victim["stoppedResponding"] = true
+                }
             }
             // S4: quién reporta. Las reglas exigen que sea el uid de quien escribe.
             // Sin sesión no hay uid; la escritura la rechazan las reglas igual.
@@ -115,6 +121,7 @@ class VictimSyncRepository @Inject constructor(
                         priority = doc.getString("priority") ?: "UNKNOWN",
                         priorityCode = (doc.getLong("priorityCode") ?: 0).toInt(),
                         conscious = doc.getBoolean("conscious") ?: false,
+                        stoppedResponding = doc.getBoolean("stoppedResponding") ?: false,
                         signalSnrDb = doc.getDouble("signalSnrDb") ?: 0.0,
                         status = doc.getString("status") ?: "LOCATED",
                         location = doc.getGeoPoint("location")
@@ -154,6 +161,7 @@ data class DetectedVictim(
     val priority: String,
     val priorityCode: Int,
     val conscious: Boolean,
+    val stoppedResponding: Boolean,  // D1b: contestó antes y ahora calla
     val signalSnrDb: Double,
     val status: String,
     val location: GeoPoint?

@@ -23,19 +23,41 @@ class TriageDecoderTest {
         timestamp = 1_700_000_000_000L
     ).toBytes()
 
-    /** D10 + D1: los bits 6-7 del byte 0 estan reservados; si llegan en 1, el paquete no es nuestro. */
+    /**
+     * D10 + D1b: el bit 7 del byte 0 esta reservado; el bit 6 solo vale junto
+     * con el bit 5. Si no, el paquete no es nuestro.
+     */
     @Test
     fun reservedFlagBitsRejectPacket() {
         assertTrue(TriageDecoder.decode(valid) is DecodedPacket.Triage)
         for (bit in 6..7) {
             val bytes = valid.copyOf()
             bytes[0] = (bytes[0].toInt() or (1 shl bit)).toByte()
-            assertNull("bit $bit", TriageDecoder.decode(bytes))
+            assertNull("triaje + bit $bit", TriageDecoder.decode(bytes))
         }
-        // Tambien con la bandera "sin respuesta" puesta
+        // Bit 7 tambien rechaza "sin respuesta" y "dejó de responder"
         val noResponse = NoResponsePacket.toBytes(5, 1_700_000_000_000L)
-        noResponse[0] = (noResponse[0].toInt() or 0x40).toByte()
-        assertNull("sin respuesta + bit 6", TriageDecoder.decode(noResponse))
+        noResponse[0] = (noResponse[0].toInt() or 0x80).toByte()
+        assertNull("sin respuesta + bit 7", TriageDecoder.decode(noResponse))
+        val stopped = NoResponsePacket.stoppedRespondingBytes(5, 2, 1_700_000_000_000L)
+        stopped[0] = (stopped[0].toInt() or 0x80).toByte()
+        assertNull("dejó de responder + bit 7", TriageDecoder.decode(stopped))
+    }
+
+    /** D1b: bit 6 + bit 5 = "dejó de responder"; byte 1 bits 6-7 = contestadas - 1. */
+    @Test
+    fun bits5And6AreStoppedRespondingWithAnswered() {
+        val bytes = byteArrayOf((0x60 or 12).toByte(), 0x80.toByte(), 0x00)
+        assertEquals(DecodedPacket.StoppedResponding(minutes = 12, answered = 3), TriageDecoder.decode(bytes))
+    }
+
+    /** D1b: "dejó de responder" llega al rescatista, con el mismo orden que "sin respuesta". */
+    @Test
+    fun stoppedRespondingReachesRescuer() {
+        val bytes = NoResponsePacket.stoppedRespondingBytes(4, 1, 1_700_000_000_000L)
+        val decoded = TriageDecoder.decodeForRescuer(bytes)
+        assertEquals(DecodedPacket.StoppedResponding(4, 1), decoded)
+        assertEquals(NoResponsePacket.PRIORITY_CODE, decoded!!.priorityCode)
     }
 
     /** D1: el bit 5 es la bandera "sin respuesta"; sus bits 0-4 son los minutos. */
