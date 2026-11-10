@@ -114,32 +114,62 @@ class PipelineSweepTest {
 
     /**
      * D7: si una mitad de un bit Manchester no tiene muestras (hueco del sensor),
-     * el bit no se adivina y la trama se descarta. Se quita el slot de un bit que
-     * vale 0: si el receptor adivinara 0, acertaria y la trama pasaria el CRC.
+     * el bit queda borrado. Con 1 a 3 borrados el CRC-16 (distancia 4) deja un
+     * solo candidato valido: la trama se recupera con el dato ORIGINAL, sin
+     * adivinar. Los bits borrados mezclan ceros y unos.
      */
     @Test
     fun payloadSampleGapIsNeverGuessed() {
         val data = triage.toBytes()
-        val bit = SeismicFrame.payloadBits(data).indexOfFirst { it == 0 }
+        val bits = SeismicFrame.payloadBits(data)
+        val erased = listOf(bits.indexOfFirst { it == 0 }, bits.indexOfFirst { it == 1 })
+        val frames = receiveWithGaps(data, erased)
+        assertTrue("la trama debe sincronizar", frames.isNotEmpty())
+        assertTrue("2 bits borrados se recuperan con el dato original",
+            frames.any { it.data?.contentEquals(data) == true })
+        assertTrue("nunca un dato distinto", frames.none { it.data != null && !it.data!!.contentEquals(data) })
+    }
+
+    /** D7: 3 borrados todavia se recuperan con el dato original. */
+    @Test
+    fun threeErasedBitsDecodeOriginal() {
+        val data = triage.toBytes()
+        val frames = receiveWithGaps(data, listOf(3, 17, 30))
+        assertTrue("la trama debe sincronizar", frames.isNotEmpty())
+        assertTrue(frames.any { it.data?.contentEquals(data) == true })
+        assertTrue(frames.none { it.data != null && !it.data!!.contentEquals(data) })
+    }
+
+    /** D7: con 4 borrados dos paquetes validos podrian caber; la trama se rechaza. */
+    @Test
+    fun fourErasedBitsAreRejected() {
+        val data = triage.toBytes()
+        val frames = receiveWithGaps(data, listOf(3, 17, 30, 38))
+        assertTrue("la trama debe sincronizar", frames.isNotEmpty())
+        assertTrue("4 bits borrados no pueden aceptarse", frames.none { it.data != null })
+    }
+
+    /**
+     * Propaga la trama por un canal limpio y quita las muestras de la primera
+     * mitad de cada bit en [erasedBits]: slot completo +-50 ms (los bordes son
+     * guardas o silencio, la segunda mitad conserva su ventana de decision).
+     */
+    private fun receiveWithGaps(data: ByteArray, erasedBits: List<Int>): List<FrameDecode> {
         val rec = SeismicChannelSimulator(rubbleDepthMeters = 1.0, sourceSnrDb = 40.0, seed = 1L)
             .propagate(SeismicFrame.symbols(data))
-
-        // Primera mitad del bit: slot completo +-50 ms (los bordes son guardas o silencio)
         val slotNs = SeismicFrame.SLOT_MS * 1_000_000L
-        val slotStart = rec.frameStartNs + (SeismicFrame.PREAMBLE.size + 2 * bit) * slotNs
-        val gapFrom = slotStart - 50_000_000L
-        val gapTo = slotStart + slotNs + 50_000_000L
-
+        val gaps = erasedBits.map { bit ->
+            val slotStart = rec.frameStartNs + (SeismicFrame.PREAMBLE.size + 2 * bit) * slotNs
+            (slotStart - 50_000_000L) until (slotStart + slotNs + 50_000_000L)
+        }
         val rx = OokFrameReceiver()
         val frames = mutableListOf<FrameDecode>()
         for (i in rec.timestampsNs.indices) {
             val ts = rec.timestampsNs[i]
-            if (ts in gapFrom until gapTo) continue
+            if (gaps.any { ts in it }) continue
             frames += rx.push(ts, rec.ax[i], rec.ay[i], rec.az[i])
         }
-
-        assertTrue("la trama debe sincronizar", frames.isNotEmpty())
-        assertTrue("una trama con hueco no puede aceptarse", frames.none { it.data != null })
+        return frames
     }
 
     private fun Random.nextGaussian(): Double {

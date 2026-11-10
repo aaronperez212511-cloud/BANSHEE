@@ -31,9 +31,10 @@ import kotlin.math.sqrt
  *      sumar el ruido de los 3 ejes cuesta hasta 4.8 dB). Se toma el pico local.
  *   5. Combinacion de ejes con pesos MEDIDOS en el propio preambulo
  *      (contraste encendido/apagado de cada eje), no supuestos.
- *   6. Umbral de bit = punto medio entre la energia de los slots "1" y "0"
- *      del preambulo.
- *   7. CRC-16. Si falla, la trama se descarta y se espera la siguiente.
+ *   6. Cada bit Manchester se decide comparando la energia de sus dos mitades
+ *      (sin umbral global). Una mitad sin muestras deja el bit borrado.
+ *   7. CRC-16, con hasta 3 bits borrados recuperados (decodeWithErasures).
+ *      Si falla, la trama se descarta y se espera la siguiente.
  */
 class OokFrameReceiver(
     private val syncMinCorr: Double = SYNC_MIN_CORR,
@@ -90,6 +91,43 @@ class OokFrameReceiver(
             require(SeismicFrame.SLOT_MS % BIN_MS == 0L && SeismicFrame.SYMBOL_ON_MS % BIN_MS == 0L) {
                 "Los tiempos de simbolo deben ser multiplos de BIN_MS"
             }
+        }
+
+        // Maximo de bits borrados que se recuperan con el CRC (ver decodeWithErasures)
+        const val MAX_ERASURES = 3
+
+        /**
+         * Decodificacion por BORRADO. Un bit borrado tiene posicion conocida y
+         * valor desconocido. Con k <= [MAX_ERASURES] borrados se prueban las 2^k
+         * combinaciones y se acepta solo si EXACTAMENTE una pasa el CRC-16.
+         *
+         * POR QUE NO ES ADIVINAR: CRC-16/CCITT-FALSE (0x1021) tiene distancia de
+         * Hamming 4 sobre la palabra de 40 bits (24 de datos + 16 de CRC): dos
+         * paquetes validos distintos difieren en 4 bits o mas. Los candidatos
+         * solo difieren en los k <= 3 bits borrados, asi que como mucho UNO puede
+         * ser valido, y es el unico paquete compatible con todos los bits leidos.
+         * Con 4 o mas borrados dos paquetes validos podrian caber: se rechaza.
+         *
+         * Limite: la garantia supone que los bits NO borrados se leyeron bien.
+         * Para aceptar un paquete falso hacen falta (4 - k) bits mal leidos fuera
+         * de los borrados, en vez de 4 sin borrados. El margen baja con cada
+         * borrado; por eso el tope es 3 y no mas.
+         *
+         * @param bits   Bits del payload; los borrados pueden traer cualquier valor
+         * @param erased Indices de los bits borrados
+         * @return Los datos si exactamente un candidato pasa el CRC; null si no
+         */
+        fun decodeWithErasures(bits: IntArray, erased: List<Int>): ByteArray? {
+            if (erased.size > MAX_ERASURES) return null
+            val candidate = bits.copyOf()
+            var found: ByteArray? = null
+            for (mask in 0 until (1 shl erased.size)) {
+                for (j in erased.indices) candidate[erased[j]] = (mask ushr j) and 1
+                val data = SeismicFrame.checkPacket(SeismicFrame.bitsToBytes(candidate)) ?: continue
+                if (found != null) return null  // dos candidatos validos: ambiguo, no se elige
+                found = data
+            }
+            return found
         }
     }
 
@@ -300,17 +338,16 @@ class OokFrameReceiver(
         val threshold = (cOn + cOff) / 2.0  // solo para el diagnostico slotDb
 
         // Manchester: bit 1 = [vibra, silencio]. Se decide por la mitad con mas
-        // energia; no depende de un umbral global.
-        var missing = false
+        // energia; no depende de un umbral global. Una mitad sin muestras (hueco
+        // del sensor) deja el bit BORRADO: posicion conocida, valor desconocido.
+        val erased = mutableListOf<Int>()
         val bits = IntArray(SeismicFrame.PAYLOAD_BITS) { i ->
             val first = combined(code.size + 2 * i)
             val second = combined(code.size + 2 * i + 1)
-            if (first.isNaN() || second.isNaN()) { missing = true; 0 }  // 0 solo para el diagnostico
+            if (first.isNaN() || second.isNaN()) { erased += i; 0 }  // 0 solo para el diagnostico
             else if (first > second) 1 else 0
         }
-        // Una mitad sin muestras (hueco del sensor) deja el bit sin evidencia.
-        // No se adivina: la trama se descarta y se espera la repeticion de 30 s.
-        val data = if (missing) null else SeismicFrame.checkPacket(SeismicFrame.bitsToBytes(bits))
+        val data = decodeWithErasures(bits, erased)
         val snrDb = if (cOff > 0 && cOn > cOff) 10 * log10((cOn - cOff) / cOff) else Double.NaN
 
         // Energia de cada slot en dB relativo al umbral (diagnostico en campo)
