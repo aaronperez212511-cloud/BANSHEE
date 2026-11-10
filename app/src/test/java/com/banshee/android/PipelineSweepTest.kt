@@ -58,7 +58,7 @@ class PipelineSweepTest {
 
     /**
      * La fisica del canal reproduce los numeros calculados a mano en
-     * investigacion-vibracion.md §2-§3 (concreto 15 cm, 175 Hz).
+     * docs/investigacion-vibracion.md §2-§3 (concreto 15 cm, 175 Hz).
      */
     @Test
     fun channelPhysicsMatchesHandCalculation() {

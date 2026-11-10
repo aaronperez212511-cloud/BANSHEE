@@ -29,7 +29,7 @@ data class PlateMaterial(
          * Concreto sin grietas.
          * - E = 4700*sqrt(f'c) MPa con f'c = 30 MPa -> 25.7 GPa (ACI 318).
          * - rho = 2400 kg/m^3 y nu = 0.2: valores de la investigacion
-         *   (investigacion-vibracion.md §2, teoria de placas de Cremer/Heckl,
+         *   (docs/investigacion-vibracion.md §2, teoria de placas de Cremer/Heckl,
          *   https://link.springer.com/book/10.1007/978-3-662-10121-6).
          * - eta = 0.01: zeta = 0.1-1.0 % -> eta = 0.002-0.02
          *   (https://www.mdpi.com/2504-477X/9/6/254). Se toma el centro del rango.
