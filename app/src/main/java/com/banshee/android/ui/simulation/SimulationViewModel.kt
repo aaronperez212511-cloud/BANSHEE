@@ -45,15 +45,14 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     /**
      * Ejecuta una simulación individual con los parámetros actuales.
      */
-    fun runSimulation(horizontalDistanceMeters: Double, slabThicknessMeters: Double, hasRebarMesh: Boolean) {
+    fun runSimulation(horizontalDistanceMeters: Double, slabThicknessMeters: Double) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val report = withContext(Dispatchers.Default) {
                 simulator.simulate(
                     triage = testTriage,
                     horizontalDistanceMeters = horizontalDistanceMeters,
-                    slabThicknessMeters = slabThicknessMeters,
-                    hasRebarMesh = hasRebarMesh
+                    slabThicknessMeters = slabThicknessMeters
                 )
             }
             _state.update { it.copy(isRunning = false, lastReport = report) }
@@ -63,15 +62,14 @@ class SimulationViewModel @Inject constructor() : ViewModel() {
     /**
      * Barrido de distancia horizontal en la losa (0-15 m) para la curva de rendimiento.
      */
-    fun runDistanceSweep(slabThicknessMeters: Double, hasRebarMesh: Boolean) {
+    fun runDistanceSweep(slabThicknessMeters: Double) {
         _state.update { it.copy(isRunning = true) }
         viewModelScope.launch {
             val reports = withContext(Dispatchers.Default) {
                 simulator.sweepDistance(
                     triage = testTriage,
                     distancesMeters = (0..15).map { it.toDouble() },
-                    slabThicknessMeters = slabThicknessMeters,
-                    hasRebarMesh = hasRebarMesh
+                    slabThicknessMeters = slabThicknessMeters
                 )
             }
             _state.update { it.copy(isRunning = false, sweepReports = reports) }

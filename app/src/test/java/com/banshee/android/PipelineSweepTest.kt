@@ -35,16 +35,16 @@ class PipelineSweepTest {
     private val sim = PipelineSimulator()
     private val trials = 5
 
-    private class Surface(val label: String, val plate: PlateMaterial, val thicknessM: Double, val meshOptions: List<Boolean>)
+    private class Surface(val label: String, val plate: PlateMaterial, val thicknessM: Double)
     private class Source(val label: String, val forceN: Double, val noiseUg: Double)
 
     // Grosor de la madera: escenario (tabla comercial de 3/4" = 19 mm), sin fuente:
     // poner el grosor de la tabla real de la prueba. Losas: 10/15/20 cm.
     private val surfaces = listOf(
-        Surface("madera 19mm", PlateMaterial.WOOD, 0.019, listOf(false)),
-        Surface("losa 10cm", PlateMaterial.CONCRETE, 0.10, listOf(false, true)),
-        Surface("losa 15cm", PlateMaterial.CONCRETE, 0.15, listOf(false, true)),
-        Surface("losa 20cm", PlateMaterial.CONCRETE, 0.20, listOf(false, true))
+        Surface("madera 19mm", PlateMaterial.WOOD, 0.019),
+        Surface("losa 10cm", PlateMaterial.CONCRETE, 0.10),
+        Surface("losa 15cm", PlateMaterial.CONCRETE, 0.15),
+        Surface("losa 20cm", PlateMaterial.CONCRETE, 0.20)
     )
 
     // Tipico: 1.0 N (Boreas, extremo bajo) y 150 µg/√Hz (ST LIS3DSH).
@@ -71,6 +71,7 @@ class PipelineSweepTest {
         assertEquals("a0 por 1 N (m/s^2)", 2.64e-3, ch.sourceAccelerationMs2, 0.01e-3)
         assertEquals("SNR en contacto, 1 N y 150 ug/rtHz", -17.9, ch.contactSnrDb, 0.1)
         assertEquals("sin perdida en r = 0", 0.0, ch.attenuationDb, 0.0)
+        // La malla de acero no se modela: 0 dB (https://d-nb.info/1286979579/34)
 
         // Dispersion geometrica: -6.4 dB a 1 m, -3 dB por cada duplicacion
         assertEquals(6.36, SeismicChannelSimulator.geometricLossDb(k, 1.0), 0.02)
@@ -83,8 +84,6 @@ class PipelineSweepTest {
             assertEquals("eta=$eta", dbPerM, one.attenuationDb - SeismicChannelSimulator.geometricLossDb(k, 1.0), 0.002)
         }
 
-        // La malla no suma perdida
-        assertEquals(ch.attenuationDb, SeismicChannelSimulator(hasRebarMesh = true).attenuationDb, 0.0)
     }
 
     /** Canal limpio: el pipeline debe recuperar el paquete exacto. */
@@ -133,34 +132,32 @@ class PipelineSweepTest {
 
         for (fr in listOf(150.0, 175.0, 200.0, 235.0)) {
             for (s in surfaces) {
-                for (mesh in s.meshOptions) {
-                    for (src in sources) {
-                        val line = StringBuilder()
-                        var reach: Double? = null
-                        var contactSnr = Double.NaN
-                        for ((i, r) in distances.withIndex()) {
-                            var ok = 0
-                            for (t in 0 until trials) {
-                                val rep = sim.simulate(
-                                    triage, horizontalDistanceMeters = r,
-                                    slabThicknessMeters = s.thicknessM, plate = s.plate, hasRebarMesh = mesh,
-                                    lraForceN = src.forceN, noiseDensityUgPerRtHz = src.noiseUg,
-                                    lraResonanceHz = fr, seed = i * 1000L + t
-                                )
-                                contactSnr = rep.contactSnrDb
-                                if (rep.success) ok++
-                                if (rep.undetectedError) undetected++
-                            }
-                            line.append(ok)
-                            // Alcance = ultima distancia de la racha con 100 % de exito desde r = 0
-                            if (ok == trials && (i == 0 || reach == distances[i - 1])) reach = r
+                for (src in sources) {
+                    val line = StringBuilder()
+                    var reach: Double? = null
+                    var contactSnr = Double.NaN
+                    for ((i, r) in distances.withIndex()) {
+                        var ok = 0
+                        for (t in 0 until trials) {
+                            val rep = sim.simulate(
+                                triage, horizontalDistanceMeters = r,
+                                slabThicknessMeters = s.thicknessM, plate = s.plate,
+                                lraForceN = src.forceN, noiseDensityUgPerRtHz = src.noiseUg,
+                                lraResonanceHz = fr, seed = i * 1000L + t
+                            )
+                            contactSnr = rep.contactSnrDb
+                            if (rep.success) ok++
+                            if (rep.undetectedError) undetected++
                         }
-                        sb.appendLine(
-                            "f_r=${fr.toInt()}Hz ${s.label} malla=${if (mesh) "si" else "no"} ${src.label} " +
-                                "SNR(r=0)=${"%.1f".format(contactSnr)}dB exitos=$line alcance 100%=" +
-                                (reach?.let { "${it}m" } ?: "ninguno")
-                        )
+                        line.append(ok)
+                        // Alcance = ultima distancia de la racha con 100 % de exito desde r = 0
+                        if (ok == trials && (i == 0 || reach == distances[i - 1])) reach = r
                     }
+                    sb.appendLine(
+                        "f_r=${fr.toInt()}Hz ${s.label} ${src.label} " +
+                            "SNR(r=0)=${"%.1f".format(contactSnr)}dB exitos=$line alcance 100%=" +
+                            (reach?.let { "${it}m" } ?: "ninguno")
+                    )
                 }
             }
             sb.appendLine()

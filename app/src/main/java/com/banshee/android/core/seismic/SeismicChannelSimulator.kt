@@ -102,7 +102,6 @@ class SeismicChannelSimulator(
     private val horizontalDistanceMeters: Double = 0.0,
     private val slabThicknessMeters: Double = 0.15,
     private val plate: PlateMaterial = PlateMaterial.CONCRETE,
-    private val hasRebarMesh: Boolean = false,
     /** Perdida extra por grietas o uniones (dB). Escenario, sin fuente: medir en telefono. */
     private val crackLossDb: Double = 0.0,
     /**
@@ -196,8 +195,9 @@ class SeismicChannelSimulator(
      *     0.01-0.12 dB/m (calculo con eta de https://www.mdpi.com/2504-477X/9/6/254).
      *     Reemplaza el modelo anterior f/100 dB/m, que no tenia fuente.
      *   - Grosor de la losa: 0 dB (placa delgada, ver KDoc de la clase).
-     *   - Malla de acero: 0 dB. Fuente: tesis (https://d-nb.info/1286979579/34),
-     *     la varilla REDUCE el amortiguamiento del concreto sin grietas.
+     *   - Malla de acero: 0 dB, por eso no es parametro. Fuente: tesis
+     *     (https://d-nb.info/1286979579/34), la varilla REDUCE el amortiguamiento
+     *     del concreto sin grietas.
      *   - Grietas/uniones: [crackLossDb], escenario sin fuente.
      */
     val attenuationDb: Double
