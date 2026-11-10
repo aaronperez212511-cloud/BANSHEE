@@ -43,6 +43,12 @@
     <string name="rescuer_metric_status">Status</string>
     <string name="rescuer_status_conscious">Conscious</string>
     <string name="rescuer_status_unresponsive">Unresponsive</string>
+    <!-- D1: the beacon heard no taps; %1$s = minutes measured since the alert ("31+" at the cap) -->
+    <string name="rescuer_no_response_minutes">NO RESPONSE · %1$s min ago</string>
+    <!-- D1b: answered at least Q1, then went silent; %1$s = minutes measured since the last tap ("31+" at the cap) -->
+    <string name="rescuer_stopped_responding_minutes">STOPPED RESPONDING · %1$s min ago</string>
+    <string name="rescuer_answered_label">Answered</string>
+    <string name="rescuer_answered_value">%1$d of %2$d questions</string>
     <string name="rescuer_metric_snr">SNR</string>
     <string name="rescuer_local_heard_label">Heard</string>
     <string name="rescuer_local_heard_value">%d times (this phone)</string>
@@ -58,7 +64,6 @@
     <string name="simulation_mode_title">DSP SIMULATION</string>
     <string name="simulation_distance_label">Horizontal distance on the slab: %d m</string>
     <string name="simulation_thickness_label">Concrete slab thickness: %d cm</string>
-    <string name="simulation_rebar_mesh">Steel rebar mesh</string>
     <string name="simulation_button_run">Simulate</string>
     <string name="simulation_button_sweep">Sweep</string>
     <string name="simulation_result_recovered">SIGNAL RECOVERED</string>
@@ -70,13 +75,13 @@
     <string name="simulation_metric_channel_snr">Channel SNR</string>
     <string name="simulation_metric_ber">Bit error rate</string>
     <string name="simulation_metric_distance">Horizontal distance</string>
-    <string name="simulation_depth_mesh_suffix"> + mesh</string>
     <string name="simulation_metric_decoded_triage">Decoded triage</string>
     <string name="simulation_performance_curve">PERFORMANCE CURVE</string>
-    <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = horizontal distance (0–15 m)</string>
+    <string name="simulation_chart_legend">Green = recovered · Red = lost · Height = SNR · X axis = horizontal distance (0–6 m; beyond is unvalidated extrapolation)</string>
 
     <!-- Triage questions -->
-    <string name="triage_q_conscious">Can you hear me? Tap ONCE for YES, TWICE for NO.</string>
+    <!-- D3: on this question 1 or 2 taps both count as YES; there is no NO. -->
+    <string name="triage_q_conscious">Can you hear me? If you can, tap the phone ONCE.</string>
     <string name="triage_q_breathing">Can you breathe without much difficulty? ONCE for YES, TWICE for NO.</string>
     <string name="triage_q_chest_pain">Do you feel strong chest pain? ONCE for YES, TWICE for NO.</string>
     <string name="triage_q_can_move">Can you move an arm or a leg? ONCE for YES, TWICE for NO.</string>
@@ -103,6 +108,8 @@
     <string name="priority_yellow_chip">MODERATE</string>
     <string name="priority_red_chip">CRITICAL</string>
     <string name="priority_black_chip">MAX CRITICAL</string>
+    <string name="priority_no_response_chip">NO RESPONSE</string>
+    <string name="priority_stopped_responding_chip">STOPPED RESPONDING</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCATED</string>

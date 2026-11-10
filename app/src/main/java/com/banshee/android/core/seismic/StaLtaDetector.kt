@@ -118,6 +118,20 @@ class StaLtaDetector(
     }
 
     /**
+     * Reanuda el detector desde un ruido de fondo conocido: STA = LTA = [lta],
+     * sin evento abierto y sin repetir el warmup. Se usa al salir de una pausa
+     * (p.ej. la vibracion de confirmacion): si se reanudara con el STA congelado
+     * en el nivel del golpe, el detector seguiria "dentro" de ese evento y el
+     * siguiente golpe real no dispararia.
+     */
+    fun restartFrom(lta: Double) {
+        sta = lta
+        this.lta = lta
+        initialized = true
+        triggered = false
+    }
+
+    /**
      * Reinicia el detector. Útil al empezar una nueva pregunta de triaje.
      */
     fun reset() {

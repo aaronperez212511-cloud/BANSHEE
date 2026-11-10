@@ -1,6 +1,8 @@
 package com.banshee.android.data.firebase
 
-import com.banshee.android.core.triage.TriageResult
+import com.banshee.android.core.triage.DecodedPacket
+import com.banshee.android.core.triage.NoResponsePacket
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.Query
@@ -26,47 +28,65 @@ import javax.inject.Singleton
  */
 @Singleton
 class VictimSyncRepository @Inject constructor(
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val auth: FirebaseAuth
 ) {
 
     /**
      * Sube una víctima detectada a Firestore.
      *
-     * @param triage       Estado de triaje decodificado de la señal sísmica
+     * @param packet       Triaje o "sin respuesta" decodificado de la señal sísmica
      * @param rescuerLat   Latitud del rescatista (aproxima la de la víctima)
      * @param rescuerLon   Longitud del rescatista
      * @param signalSnrDb  SNR de la señal recibida (indica cercanía/profundidad)
      * @param earthquakeId ID del sismo que originó la operación (opcional)
      */
     suspend fun reportVictim(
-        triage: TriageResult,
+        packet: DecodedPacket,
         rescuerLat: Double,
         rescuerLon: Double,
         signalSnrDb: Double,
         earthquakeId: String? = null
     ): Result<String> {
         return try {
-            val victim = hashMapOf(
-                "priority" to triage.priority.name,
-                "priorityCode" to triage.priority.code,
-                "conscious" to triage.conscious,
-                "breathing" to triage.breathing,
-                "chestPain" to triage.chestPain,
-                "canMove" to triage.canMove,
-                "othersNearby" to triage.othersNearby,
+            val victim = hashMapOf<String, Any>(
+                "priorityCode" to packet.priorityCode,
                 "location" to GeoPoint(rescuerLat, rescuerLon),
                 "signalSnrDb" to signalSnrDb,
                 "earthquakeId" to (earthquakeId ?: "unknown"),
                 "detectedAt" to com.google.firebase.Timestamp.now(),
                 "status" to "LOCATED"  // LOCATED → RESCUING → RESCUED
             )
+            when (packet) {
+                is DecodedPacket.Triage -> {
+                    val triage = packet.result
+                    victim["priority"] = triage.priority.name
+                    victim["conscious"] = triage.conscious
+                    victim["breathing"] = triage.breathing
+                    victim["chestPain"] = triage.chestPain
+                    victim["canMove"] = triage.canMove
+                    victim["othersNearby"] = triage.othersNearby
+                }
+                // Sin respuesta no hay estado que subir: no se manda ningún flag
+                // de triaje (sería inventarlo). Las reglas los aceptan opcionales.
+                is DecodedPacket.NoResponse -> victim["priority"] = NoResponsePacket.PRIORITY_NAME
+                // D1b: mismo NO_RESPONSE (mismo orden en el mapa) + la marca de que
+                // sí contestó antes. Sus respuestas no viajan en el paquete.
+                is DecodedPacket.StoppedResponding -> {
+                    victim["priority"] = NoResponsePacket.PRIORITY_NAME
+                    victim["stoppedResponding"] = true
+                }
+            }
+            // S4: quién reporta. Las reglas exigen que sea el uid de quien escribe.
+            // Sin sesión no hay uid; la escritura la rechazan las reglas igual.
+            auth.currentUser?.uid?.let { victim["reportedBy"] = it }
 
             val docRef = firestore
                 .collection("detected_victims")
                 .add(victim)
                 .await()
 
-            Timber.i("VictimSync: víctima reportada ${docRef.id} — prioridad ${triage.priority.name}")
+            Timber.i("VictimSync: víctima reportada ${docRef.id} — prioridad ${victim["priority"]}")
             Result.success(docRef.id)
         } catch (e: Exception) {
             Timber.e(e, "VictimSync: fallo al reportar víctima")
@@ -101,6 +121,7 @@ class VictimSyncRepository @Inject constructor(
                         priority = doc.getString("priority") ?: "UNKNOWN",
                         priorityCode = (doc.getLong("priorityCode") ?: 0).toInt(),
                         conscious = doc.getBoolean("conscious") ?: false,
+                        stoppedResponding = doc.getBoolean("stoppedResponding") ?: false,
                         signalSnrDb = doc.getDouble("signalSnrDb") ?: 0.0,
                         status = doc.getString("status") ?: "LOCATED",
                         location = doc.getGeoPoint("location")
@@ -140,6 +161,7 @@ data class DetectedVictim(
     val priority: String,
     val priorityCode: Int,
     val conscious: Boolean,
+    val stoppedResponding: Boolean,  // D1b: contestó antes y ahora calla
     val signalSnrDb: Double,
     val status: String,
     val location: GeoPoint?

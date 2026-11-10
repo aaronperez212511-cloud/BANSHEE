@@ -1,6 +1,7 @@
 package com.banshee.android.core.seismic
 
 import com.banshee.android.core.acoustic.SeismicFrame
+import com.banshee.android.core.triage.DecodedPacket
 import com.banshee.android.core.triage.TriageDecoder
 import com.banshee.android.core.triage.TriageResult
 import kotlin.math.abs
@@ -26,7 +27,6 @@ class PipelineSimulator {
         horizontalDistanceMeters: Double = 0.0,
         slabThicknessMeters: Double = 0.15,
         plate: PlateMaterial = PlateMaterial.CONCRETE,
-        hasRebarMesh: Boolean = false,
         crackLossDb: Double = 0.0,
         lraForceN: Double = SeismicChannelSimulator.DEFAULT_LRA_FORCE_N,
         perpendicularForceFraction: Double = 1.0,
@@ -42,7 +42,6 @@ class PipelineSimulator {
             horizontalDistanceMeters = horizontalDistanceMeters,
             slabThicknessMeters = slabThicknessMeters,
             plate = plate,
-            hasRebarMesh = hasRebarMesh,
             crackLossDb = crackLossDb,
             lraForceN = lraForceN,
             perpendicularForceFraction = perpendicularForceFraction,
@@ -71,7 +70,7 @@ class PipelineSimulator {
 
         return PipelineReport(
             originalTriage = triage,
-            decodedTriage = acceptedData?.let { TriageDecoder.decode(it) },
+            decodedTriage = acceptedData?.let { (TriageDecoder.decode(it) as? DecodedPacket.Triage)?.result },
             barkerDetected = aligned != null,
             crcValid = acceptedData != null,
             success = success,
@@ -85,7 +84,6 @@ class PipelineSimulator {
             horizontalDistanceMeters = horizontalDistanceMeters,
             slabThicknessMeters = slabThicknessMeters,
             plateName = plate.name,
-            hasRebarMesh = hasRebarMesh,
             bitErrorRate = ber
         )
     }
@@ -96,7 +94,6 @@ class PipelineSimulator {
         distancesMeters: List<Double>,
         slabThicknessMeters: Double = 0.15,
         plate: PlateMaterial = PlateMaterial.CONCRETE,
-        hasRebarMesh: Boolean = false,
         lraForceN: Double = SeismicChannelSimulator.DEFAULT_LRA_FORCE_N,
         noiseDensityUgPerRtHz: Double = SeismicChannelSimulator.DEFAULT_NOISE_DENSITY_UG,
         lraResonanceHz: Double = SeismicChannelSimulator.DEFAULT_LRA_RESONANCE_HZ
@@ -106,7 +103,6 @@ class PipelineSimulator {
             horizontalDistanceMeters = r,
             slabThicknessMeters = slabThicknessMeters,
             plate = plate,
-            hasRebarMesh = hasRebarMesh,
             lraForceN = lraForceN,
             noiseDensityUgPerRtHz = noiseDensityUgPerRtHz,
             lraResonanceHz = lraResonanceHz,
@@ -141,6 +137,5 @@ data class PipelineReport(
     val horizontalDistanceMeters: Double,
     val slabThicknessMeters: Double,
     val plateName: String,
-    val hasRebarMesh: Boolean,
     val bitErrorRate: Double
 )

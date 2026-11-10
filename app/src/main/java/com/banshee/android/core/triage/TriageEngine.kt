@@ -12,7 +12,6 @@ import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import androidx.annotation.StringRes
 import com.banshee.android.R
-import com.banshee.android.core.seismic.StaLtaDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +26,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Motor de triaje interactivo para víctimas bajo escombros.
@@ -44,11 +42,18 @@ import kotlin.math.sqrt
  * y no requiere visión, precisión táctil ni conectividad.
  *
  * ÁRBOL DE DECISIONES DE TRIAJE (adaptado del protocolo START simplificado):
- *   Q1: ¿Puedes escucharme?                 → Si NO: modo silencioso
+ *   Q1: ¿Puedes escucharme?                 → 1 o 2 golpes = SÍ (quien golpea está consciente)
  *   Q2: ¿Puedes respirar sin dificultad?    → Estado respiratorio
  *   Q3: ¿Sientes dolor severo en el pecho?  → Posible trauma torácico
  *   Q4: ¿Puedes mover alguna extremidad?    → Movilidad
  *   Q5: ¿Estás solo o hay alguien contigo?  → Más víctimas cercanas
+ *
+ * Q1 no tiene NO (D3, decisión de Aaron): quien golpea dos veces para decir
+ * "no te escucho" sí escuchó, así que está consciente. Las cinco preguntas se
+ * hacen siempre, en orden, y ninguna viaja como `false` sin preguntarse.
+ * Si una pregunta se queda sin golpes [NoResponsePacket.SILENT_ROUNDS] rondas
+ * seguidas, se avisa al servicio para que transmita un aviso de silencio: "sin
+ * respuesta" si fue Q1 (D1), "dejó de responder" si ya contestó Q1 (D1b).
  *
  * Resultado → TriageResult (3 bits de prioridad + flags de estado)
  */
@@ -74,16 +79,6 @@ class TriageEngine @Inject constructor(
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    // Detector STA/LTA recursivo — reemplaza el umbral fijo en g por una
-    // detección de contraste adaptativa al ruido de fondo (método sismológico).
-    private val staLta = StaLtaDetector(
-        sampleRateHz = 200.0,
-        staWindowSec = 0.15,
-        ltaWindowSec = 3.0,
-        triggerRatio = 4.0,
-        detriggerRatio = 1.5
-    )
-
     // Vibrador para confirmación háptica inmediata de cada golpe detectado.
     // En oscuridad absoluta, la víctima necesita saber que su golpe fue registrado.
     private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -92,6 +87,13 @@ class TriageEngine @Inject constructor(
         @Suppress("DEPRECATION")
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
+
+    // Detector de golpes (pasa-altos + STA/LTA + ventana ciega), Kotlin puro.
+    // Con vibrador, cada golpe contado abre una ventana ciega: la vibracion de
+    // confirmacion mas el decaimiento del LRA sacuden el mismo acelerometro.
+    private val tapDetector = TapDetector(
+        blindWindowMs = if (vibrator.hasVibrator()) TAP_FEEDBACK_MS + FEEDBACK_SETTLE_MS else 0L
+    )
 
     // Estado del detector de golpes
     private var awaitingResponse = false
@@ -106,21 +108,26 @@ class TriageEngine @Inject constructor(
     private var decisionToken = 0
     private var diagSamples = 0L  // DIAGNÓSTICO TEMPORAL
     private var tapCount = 0
-    private var lastTapTime = 0L
-    private var eventCounted = false  // el evento STA/LTA actual ya conto su golpe
-    // Hasta este instante (ms) el acelerometro mide la vibracion de confirmacion
-    // del propio telefono, no a la victima: esas muestras no entran al detector.
-    private var feedbackUntilMs = 0L
-
-    // Pasa-altos de 1 polo por eje para el detector de golpes
-    private var hpLastTs = Long.MIN_VALUE
-    private val hpPrevIn = DoubleArray(3)
-    private val hpPrevOut = DoubleArray(3)
-    private val hpRc = 1.0 / (2.0 * Math.PI * TAP_HIGH_PASS_HZ)
     private var onResponseCallback: ((Boolean) -> Unit)? = null
     // Se llama cuando los golpes no forman una respuesta valida (0 o 3+):
     // la pregunta se repite, nunca se adivina SÍ o NO.
     private var onRepeatCallback: (() -> Unit)? = null
+    // Pregunta a la que pertenecen los golpes que se están contando: Q1 decide
+    // distinto (1 o 2 golpes = SÍ) que el resto (1 = SÍ, 2 = NO).
+    private var tapQuestion: TriageQuestion? = null
+
+    // Rondas sin golpes de la pregunta en curso (D1/D1b) y a quién avisar
+    // cuando cambia el aviso de silencio que hay que transmitir.
+    private var noResponseWatch = NoResponseWatch()
+    private var onSilenceChanged: ((SilenceAlert?) -> Unit)? = null
+
+    /**
+     * Reloj monótono (SystemClock.elapsedRealtime, ms) del último golpe
+     * detectado, válido o ambiguo. 0 = ninguno. El servicio lo lee en cada
+     * vuelta para los minutos de "dejó de responder" (D1b).
+     */
+    @Volatile var lastTapElapsedMs = 0L
+        private set
 
     // Resultado de triaje acumulado
     private val triageAnswers = mutableMapOf<TriageQuestion, Boolean>()
@@ -166,9 +173,19 @@ class TriageEngine @Inject constructor(
     /**
      * Inicia la secuencia de triaje completa.
      * Reproduce el mensaje de orientación inicial y luego recorre el árbol de preguntas.
+     *
+     * @param onSilenceChanged el aviso a transmitir cuando una pregunta lleva
+     *        [NoResponsePacket.SILENT_ROUNDS] rondas seguidas sin golpes
+     *        ([SilenceAlert.NoResponse] en Q1, [SilenceAlert.StoppedResponding]
+     *        después); null cuando la víctima vuelve a responder (dejar de hacerlo).
+     * @param onComplete resultado real al terminar las cinco preguntas
      */
-    fun startTriageSequence(onComplete: (TriageResult) -> Unit) {
+    fun startTriageSequence(
+        onSilenceChanged: (SilenceAlert?) -> Unit,
+        onComplete: (TriageResult) -> Unit
+    ) {
         cancelPreviousFlow()
+        this.onSilenceChanged = onSilenceChanged
         triageAnswers.clear()
         awaitingResponse = false
         tapCount = 0
@@ -192,27 +209,38 @@ class TriageEngine @Inject constructor(
         decisionToken++
         onResponseCallback = null
         onRepeatCallback = null
+        onSilenceChanged = null
+        noResponseWatch = NoResponseWatch()
+        lastTapElapsedMs = 0L
     }
 
     private fun askQuestion(question: TriageQuestion, onComplete: (TriageResult) -> Unit) {
         _currentQuestion.value = question
         speak(context.getString(question.promptRes)) {
             awaitTapResponse(
+                question = question,
                 timeoutMs = TAP_TIMEOUT_MS,
                 onTimeout = {
                     // Nunca asumir: repetir la misma pregunta hasta obtener golpes reales
+                    updateNoResponse(noResponseWatch.afterSilentRound())
+                    askQuestion(question, onComplete)
+                },
+                onAmbiguous = {
+                    // 3+ golpes: hubo golpes, pero no son respuesta. Se repite.
+                    updateNoResponse(noResponseWatch.afterAmbiguousTaps())
                     askQuestion(question, onComplete)
                 }
             ) { answered ->
+                updateNoResponse(noResponseWatch.afterAnswer())
                 triageAnswers[question] = answered
 
-                val nextQuestion = getNextQuestion(question, answered)
+                val nextQuestion = nextQuestion(question)
                 if (nextQuestion != null) {
                     askQuestion(nextQuestion, onComplete)
                 } else {
                     // Árbol completado — empaquetar resultado
                     _currentQuestion.value = null
-                    val result = buildTriageResult()
+                    val result = buildTriageResult(triageAnswers, System.currentTimeMillis())
                     _triageState.value = TriageState.Completed(result)
                     announceResult(result)
                     onComplete(result)
@@ -221,10 +249,20 @@ class TriageEngine @Inject constructor(
         }
     }
 
+    /** Guarda el nuevo estado de D1/D1b y avisa al servicio solo si cambió el aviso a transmitir. */
+    private fun updateNoResponse(next: NoResponseWatch) {
+        val previous = noResponseWatch.alert
+        noResponseWatch = next
+        if (next.alert != previous) {
+            Timber.i("TriageEngine: aviso de silencio -> ${next.alert}")
+            onSilenceChanged?.invoke(next.alert)
+        }
+    }
+
     /**
      * Variante guionizada del triaje para el modo demo.
      *
-     * Recorre EXACTAMENTE el mismo árbol de decisiones ([getNextQuestion]) y
+     * Recorre EXACTAMENTE el mismo árbol de decisiones ([nextQuestion]) y
      * reutiliza [buildTriageResult]/[announceResult], pero en lugar de esperar
      * golpes físicos en el acelerómetro consume respuestas predefinidas del
      * [script] con tiempos realistas (locución de la pregunta + pausa antes de
@@ -271,12 +309,12 @@ class TriageEngine @Inject constructor(
             triageAnswers[question] = answered
             Timber.i("TriageEngine: respuesta guionizada=${if (answered) "SÍ" else "NO"} (pregunta ${question.name})")
 
-            val nextQuestion = getNextQuestion(question, answered)
+            val nextQuestion = nextQuestion(question)
             if (nextQuestion != null) {
                 runScriptedQuestion(nextQuestion, script, index + 1, onComplete)
             } else {
                 _currentQuestion.value = null
-                val result = buildTriageResult()
+                val result = buildTriageResult(triageAnswers, System.currentTimeMillis())
                 _triageState.value = TriageState.Completed(result)
                 announceResult(result)
                 onComplete(result)
@@ -293,14 +331,19 @@ class TriageEngine @Inject constructor(
      * a una víctima inconsciente como respondida y desperdiciaría tiempo de
      * rescate de quienes sí pueden ser salvados.
      */
-    private fun awaitTapResponse(timeoutMs: Long, onTimeout: () -> Unit, callback: (Boolean) -> Unit) {
+    private fun awaitTapResponse(
+        question: TriageQuestion,
+        timeoutMs: Long,
+        onTimeout: () -> Unit,
+        onAmbiguous: () -> Unit,
+        callback: (Boolean) -> Unit
+    ) {
         tapCount = 0
-        eventCounted = false
         awaitingResponse = false
         onResponseCallback = null
-        onRepeatCallback = onTimeout
-        staLta.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
-        hpLastTs = Long.MIN_VALUE  // el pasa-altos arranca limpio
+        onRepeatCallback = onAmbiguous
+        tapQuestion = question
+        tapDetector.reset()  // Recalibrar el ruido de fondo al iniciar cada pregunta
         val token = ++questionToken  // temporizadores de ESTA pregunta solamente
 
         // Margen de asentamiento tras la locución: la vibración residual del
@@ -339,44 +382,27 @@ class TriageEngine @Inject constructor(
      * Esto permite captar el golpe de una víctima exhausta y rechazar vibración
      * ambiental continua (un camión pasando) que un umbral fijo confundiría.
      *
-     * Un golpe (flanco de disparo STA/LTA) = SÍ; dos golpes en la ventana = NO.
+     * Un golpe (flanco de disparo STA/LTA) = SÍ; dos golpes en la ventana = NO,
+     * salvo en Q1, donde ambos son SÍ ([decideAnswer]).
      */
     override fun onSensorChanged(event: SensorEvent) {
         if (!awaitingResponse || isSpeaking) return  // jamás escuchar mientras el TTS habla
         if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        // Componente dinamica con pasa-altos por eje (TAP_HIGH_PASS_HZ). Antes se
-        // usaba |a| - 9.81: el error de calibracion del sensor cambia |a| en
-        // reposo segun la orientacion (NOTE 60: ~1.07 m/s^2 de sobra) y el
-        // movimiento lento de la mano entraba completo. Eso inflaba la LTA y
-        // ahogaba los golpes (ratio ~1). El pasa-altos quita gravedad, offset y
-        // movimiento lento; el golpe, que es un impulso, pasa entero.
-        val ts = event.timestamp
-        if (hpLastTs == Long.MIN_VALUE || ts <= hpLastTs) {
-            for (i in 0..2) { hpPrevIn[i] = event.values[i].toDouble(); hpPrevOut[i] = 0.0 }
-            hpLastTs = ts
-            return
-        }
-        val dt = (ts - hpLastTs) / 1e9
-        hpLastTs = ts
-        val alpha = hpRc / (hpRc + dt)
-        var sumSq = 0.0
-        for (i in 0..2) {
-            val x = event.values[i].toDouble()
-            val y = alpha * (hpPrevOut[i] + x - hpPrevIn[i])
-            hpPrevIn[i] = x; hpPrevOut[i] = y
-            sumSq += y * y
-        }
-        val dynamic = sqrt(sumSq)
-
-        // La vibracion de confirmacion sacude el mismo acelerometro: contarla
-        // como golpe convertia un SÍ en NO. El pasa-altos ya se actualizo arriba
-        // (su estado sigue al dia); el STA/LTA no recibe esas muestras.
-        if (System.currentTimeMillis() < feedbackUntilMs) return
-
-        val sample = staLta.process(dynamic)
+        // Pasa-altos por eje (TAP_HIGH_PASS_HZ) + STA/LTA + ventana ciega de la
+        // vibracion de confirmacion, todo en TapDetector y con el timestamp
+        // del sensor. Antes se usaba |a| - 9.81: el error de calibracion del
+        // sensor (NOTE 60: ~1.07 m/s^2 de sobra) inflaba la LTA y ahogaba los
+        // golpes. Un golpe = UN evento STA/LTA cuyo pico supera el piso absoluto
+        // TAP_MIN_DYNAMIC_MS2; la voz del TTS o el temblor de mano no lo alcanzan.
+        val tapped = tapDetector.process(
+            event.timestamp,
+            event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble()
+        )
 
         // DIAGNÓSTICO TEMPORAL: observar la señal real del acelerómetro en campo
+        val sample = tapDetector.lastSample ?: return
+        val dynamic = tapDetector.lastDynamic
         diagSamples++
         if (dynamic > 1.0) {
             Timber.w("DIAG tap-candidate: dynamic=${"%.2f".format(dynamic)} ratio=${"%.2f".format(sample.ratio)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)}")
@@ -385,53 +411,40 @@ class TriageEngine @Inject constructor(
             Timber.w("DIAG estado: dynamic=${"%.3f".format(dynamic)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)} ratio=${"%.2f".format(sample.ratio)} awaiting=$awaitingResponse")
         }
 
-        // Un golpe = UN evento STA/LTA (desde el disparo hasta el des-disparo)
-        // cuyo pico supera el piso absoluto TAP_MIN_DYNAMIC_MS2. Antes solo se
-        // miraba la muestra del flanco: si el disparo caia en la subida (p.ej.
-        // 1.8) y el pico llegaba 1-2 muestras despues (8-9), el golpe se perdia
-        // (visto en el NOTE 60, 9 nov 2026). La vibracion del altavoz TTS, la
-        // voz o el temblor de mano no alcanzan el piso.
-        if (!sample.isInEvent) eventCounted = false
-        if (sample.isInEvent && !eventCounted && dynamic >= TAP_MIN_DYNAMIC_MS2) {
-            val now = System.currentTimeMillis()
-            if (now - lastTapTime > TAP_DEBOUNCE_MS) {
-                eventCounted = true
-                tapCount++
-                lastTapTime = now
-                confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
-                Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
+        if (!tapped) return
+        lastTapElapsedMs = android.os.SystemClock.elapsedRealtime()
+        tapCount++
+        confirmTapFeedback()  // Confirmación háptica inmediata para la víctima
+        Timber.d("TriageEngine: golpe detectado #$tapCount (STA/LTA ratio=${"%.1f".format(sample.ratio)})")
 
-                // Decidir SÍ/NO DOUBLE_TAP_WINDOW_MS despues del ULTIMO golpe:
-                // cada golpe nuevo reemplaza la decision pendiente.
-                val token = questionToken
-                val decision = ++decisionToken
-                mainHandler.postDelayed({
-                    if (awaitingResponse && token == questionToken && decision == decisionToken) {
-                        val answer = decideTaps(tapCount)
-                        Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
-                        tapCount = 0
-                        if (answer == null) {
-                            // 3+ golpes no son ni SÍ ni NO: repetir la pregunta
-                            awaitingResponse = false
-                            questionToken++  // invalida los temporizadores de esta espera
-                            onRepeatCallback?.invoke()
-                        } else {
-                            onResponseCallback?.invoke(answer)
-                        }
-                    }
-                }, DOUBLE_TAP_WINDOW_MS)
+        // Decidir SÍ/NO DOUBLE_TAP_WINDOW_MS despues del ULTIMO golpe:
+        // cada golpe nuevo reemplaza la decision pendiente.
+        val token = questionToken
+        val decision = ++decisionToken
+        mainHandler.postDelayed({
+            if (awaitingResponse && token == questionToken && decision == decisionToken) {
+                val answer = tapQuestion?.let { decideAnswer(it, tapCount) }
+                Timber.i("TriageEngine: $tapCount golpes -> ${answer?.let { if (it) "SÍ" else "NO" } ?: "ambiguo, se repite"}")
+                tapCount = 0
+                if (answer == null) {
+                    // 3+ golpes no son ni SÍ ni NO: repetir la pregunta
+                    awaitingResponse = false
+                    questionToken++  // invalida los temporizadores de esta espera
+                    onRepeatCallback?.invoke()
+                } else {
+                    onResponseCallback?.invoke(answer)
+                }
             }
-        }
+        }, DOUBLE_TAP_WINDOW_MS)
     }
 
     /**
      * Vibración corta de confirmación para que la víctima sepa, en oscuridad
-     * absoluta, que su golpe fue registrado por el sistema.
+     * absoluta, que su golpe fue registrado por el sistema. La ventana ciega
+     * del detector la abre [TapDetector] al contar el golpe.
      */
     private fun confirmTapFeedback() {
         if (vibrator.hasVibrator()) {
-            // Ventana ciega del detector: la vibracion mas el decaimiento del LRA
-            feedbackUntilMs = System.currentTimeMillis() + TAP_FEEDBACK_MS + FEEDBACK_SETTLE_MS
             vibrator.vibrate(
                 VibrationEffect.createOneShot(TAP_FEEDBACK_MS, VibrationEffect.DEFAULT_AMPLITUDE)
             )
@@ -439,41 +452,6 @@ class TriageEngine @Inject constructor(
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
-
-    private fun getNextQuestion(current: TriageQuestion, answer: Boolean): TriageQuestion? =
-        when (current) {
-            TriageQuestion.CONSCIOUS -> if (answer) TriageQuestion.BREATHING else null
-            TriageQuestion.BREATHING -> TriageQuestion.CHEST_PAIN
-            TriageQuestion.CHEST_PAIN -> TriageQuestion.CAN_MOVE
-            TriageQuestion.CAN_MOVE -> TriageQuestion.OTHERS_NEARBY
-            TriageQuestion.OTHERS_NEARBY -> null
-        }
-
-    private fun buildTriageResult(): TriageResult {
-        val conscious   = triageAnswers[TriageQuestion.CONSCIOUS] ?: false
-        val breathing   = triageAnswers[TriageQuestion.BREATHING] ?: false
-        val chestPain   = triageAnswers[TriageQuestion.CHEST_PAIN] ?: false
-        val canMove     = triageAnswers[TriageQuestion.CAN_MOVE] ?: false
-        val othersNearby = triageAnswers[TriageQuestion.OTHERS_NEARBY] ?: false
-
-        val priority = when {
-            !conscious                    -> TriagePriority.BLACK    // Sin respuesta
-            !breathing                    -> TriagePriority.RED      // Dificultad respiratoria
-            chestPain                     -> TriagePriority.RED      // Trauma torácico posible
-            !canMove                      -> TriagePriority.YELLOW   // Inmovilizado
-            else                          -> TriagePriority.GREEN    // Caminante
-        }
-
-        return TriageResult(
-            priority = priority,
-            conscious = conscious,
-            breathing = breathing,
-            chestPain = chestPain,
-            canMove = canMove,
-            othersNearby = othersNearby,
-            timestamp = System.currentTimeMillis()
-        )
-    }
 
     private fun announceResult(result: TriageResult) {
         val message = when (result.priority) {
@@ -532,6 +510,56 @@ class TriageEngine @Inject constructor(
             1 -> true
             2 -> false
             else -> null
+        }
+
+        /**
+         * Respuesta de UNA pregunta a partir de sus golpes (D3). En Q1
+         * (consciente) 1 o 2 golpes = SÍ: golpear ya prueba que escucha. En el
+         * resto, [decideTaps]. 0 o 3+ golpes = null: la pregunta se repite.
+         */
+        fun decideAnswer(question: TriageQuestion, count: Int): Boolean? =
+            if (question == TriageQuestion.CONSCIOUS) {
+                if (count == 1 || count == 2) true else null
+            } else {
+                decideTaps(count)
+            }
+
+        /**
+         * Siguiente pregunta. Las cinco se hacen siempre y en orden: Q1 ya no
+         * corta el árbol, así ninguna respuesta viaja sin haberse preguntado.
+         */
+        fun nextQuestion(current: TriageQuestion): TriageQuestion? =
+            TriageQuestion.entries.getOrNull(current.ordinal + 1)
+
+        /**
+         * Empaqueta las cinco respuestas. Exige las cinco: una respuesta que
+         * falta no se rellena con `false` (antes se leía "no respira" sin
+         * haberlo preguntado). Sin la rama BLACK: Q1 solo puede ser SÍ.
+         */
+        fun buildTriageResult(answers: Map<TriageQuestion, Boolean>, timestamp: Long): TriageResult {
+            fun answer(q: TriageQuestion) = requireNotNull(answers[q]) { "falta la respuesta de $q" }
+            val conscious    = answer(TriageQuestion.CONSCIOUS)
+            val breathing    = answer(TriageQuestion.BREATHING)
+            val chestPain    = answer(TriageQuestion.CHEST_PAIN)
+            val canMove      = answer(TriageQuestion.CAN_MOVE)
+            val othersNearby = answer(TriageQuestion.OTHERS_NEARBY)
+
+            val priority = when {
+                !breathing -> TriagePriority.RED      // Dificultad respiratoria
+                chestPain  -> TriagePriority.RED      // Trauma torácico posible
+                !canMove   -> TriagePriority.YELLOW   // Inmovilizado
+                else       -> TriagePriority.GREEN    // Caminante
+            }
+
+            return TriageResult(
+                priority = priority,
+                conscious = conscious,
+                breathing = breathing,
+                chestPain = chestPain,
+                canMove = canMove,
+                othersNearby = othersNearby,
+                timestamp = timestamp
+            )
         }
 
         const val TAP_DEBOUNCE_MS      = 150L  // Evitar rebotes del mismo golpe

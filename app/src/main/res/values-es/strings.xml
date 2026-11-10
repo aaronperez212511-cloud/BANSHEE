@@ -43,6 +43,12 @@
     <string name="rescuer_metric_status">Estado</string>
     <string name="rescuer_status_conscious">Consciente</string>
     <string name="rescuer_status_unresponsive">Sin respuesta</string>
+    <!-- D1: la baliza no recibió golpes; %1$s = minutos medidos desde la alerta ("31+" en el tope) -->
+    <string name="rescuer_no_response_minutes">SIN RESPUESTA · hace %1$s min</string>
+    <!-- D1b: contestó al menos Q1 y luego calló; %1$s = minutos medidos desde el último golpe ("31+" en el tope) -->
+    <string name="rescuer_stopped_responding_minutes">DEJÓ DE RESPONDER · hace %1$s min</string>
+    <string name="rescuer_answered_label">Contestó</string>
+    <string name="rescuer_answered_value">%1$d de %2$d preguntas</string>
     <string name="rescuer_metric_snr">SNR</string>
     <string name="rescuer_local_heard_label">Escuchada</string>
     <string name="rescuer_local_heard_value">%d veces (este teléfono)</string>
@@ -58,7 +64,6 @@
     <string name="simulation_mode_title">SIMULACIÓN DSP</string>
     <string name="simulation_distance_label">Distancia horizontal en la losa: %d m</string>
     <string name="simulation_thickness_label">Grosor de la losa de concreto: %d cm</string>
-    <string name="simulation_rebar_mesh">Malla de acero (varilla)</string>
     <string name="simulation_button_run">Simular</string>
     <string name="simulation_button_sweep">Barrido</string>
     <string name="simulation_result_recovered">SEÑAL RECUPERADA</string>
@@ -70,13 +75,13 @@
     <string name="simulation_metric_channel_snr">SNR del canal</string>
     <string name="simulation_metric_ber">Tasa error de bits</string>
     <string name="simulation_metric_distance">Distancia horizontal</string>
-    <string name="simulation_depth_mesh_suffix"> + malla</string>
     <string name="simulation_metric_decoded_triage">Triaje decodificado</string>
     <string name="simulation_performance_curve">CURVA DE RENDIMIENTO</string>
-    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–15 m)</string>
+    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–6 m; más allá es extrapolación sin validar)</string>
 
     <!-- Triage questions -->
-    <string name="triage_q_conscious">¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO.</string>
+    <!-- D3: en esta pregunta 1 o 2 golpes cuentan como SÍ; no hay NO. -->
+    <string name="triage_q_conscious">¿Puedes escucharme? Si me escuchas, golpea el teléfono UNA vez.</string>
     <string name="triage_q_breathing">¿Puedes respirar sin mucha dificultad? UNA vez SÍ, DOS veces NO.</string>
     <string name="triage_q_chest_pain">¿Sientes dolor fuerte en el pecho? UNA vez SÍ, DOS veces NO.</string>
     <string name="triage_q_can_move">¿Puedes mover algún brazo o pierna? UNA vez SÍ, DOS veces NO.</string>
@@ -103,6 +108,8 @@
     <string name="priority_yellow_chip">MODERADA</string>
     <string name="priority_red_chip">CRÍTICA</string>
     <string name="priority_black_chip">CRÍTICA MÁX.</string>
+    <string name="priority_no_response_chip">SIN RESPUESTA</string>
+    <string name="priority_stopped_responding_chip">DEJÓ DE RESPONDER</string>
 
     <!-- Rescue status chips -->
     <string name="rescue_status_located">LOCALIZADA</string>

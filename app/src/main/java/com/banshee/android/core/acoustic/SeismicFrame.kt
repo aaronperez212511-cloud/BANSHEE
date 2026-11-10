@@ -14,6 +14,11 @@ package com.banshee.android.core.acoustic
  * Trama (13 + 80 = 93 slots, 23.25 s):
  *   [Barker-13 en OOK] [3 bytes de datos + CRC-16/CCITT-FALSE, en Manchester]
  *
+ * Los 3 bytes de datos son uno de tres paquetes, según (bit 6, bit 5) del byte 0
+ * (tabla completa en TriageDecoder): 00 = triaje real, 01 = "sin respuesta"
+ * (D1, minutos desde la alerta), 11 = "dejó de responder" (D1b, minutos desde
+ * el último golpe y preguntas contestadas). El bit 7 está reservado (0).
+ *
  * Cada simbolo ocupa un slot de SLOT_MS: SYMBOL_ON_MS de vibracion (o
  * silencio) seguidos de SYMBOL_GAP_MS de silencio para que el actuador y la
  * estructura dejen de resonar antes del siguiente simbolo.

@@ -21,6 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banshee.android.R
 import com.banshee.android.core.seismic.PipelineReport
+import com.banshee.android.core.seismic.SeismicChannelSimulator
 import com.banshee.android.ui.components.BansheeCard
 import com.banshee.android.ui.components.BansheeIcons
 import com.banshee.android.ui.components.MetricRow
@@ -50,7 +51,6 @@ fun SimulationScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     var distanceMeters by remember { mutableFloatStateOf(0f) }
-    var hasRebarMesh by remember { mutableStateOf(false) }
     var thicknessCm by remember { mutableFloatStateOf(15f) }
 
     // Micro-animación de entrada sobria del encabezado técnico
@@ -104,8 +104,9 @@ fun SimulationScreen(
             Slider(
                 value = distanceMeters,
                 onValueChange = { distanceMeters = it },
-                valueRange = 0f..15f,
-                steps = 14,
+                // Tope ~ un claro de losa; mas alla es extrapolacion (ver SeismicChannelSimulator)
+                valueRange = 0f..SeismicChannelSimulator.MAX_DISTANCE_M.toFloat(),
+                steps = SeismicChannelSimulator.MAX_DISTANCE_M.toInt() - 1,
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
 
@@ -117,15 +118,6 @@ fun SimulationScreen(
                 steps = 1,
                 colors = SliderDefaults.colors(thumbColor = BansheeAmber, activeTrackColor = BansheeAmber)
             )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = hasRebarMesh,
-                    onCheckedChange = { hasRebarMesh = it },
-                    colors = CheckboxDefaults.colors(checkedColor = BansheeRed)
-                )
-                Text(stringResource(R.string.simulation_rebar_mesh), fontSize = 13.sp)
-            }
         }
 
         Spacer(Modifier.height(BansheeSpacing.md))
@@ -133,7 +125,7 @@ fun SimulationScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(BansheeSpacing.sm)) {
             PrimaryButton(
                 text = stringResource(R.string.simulation_button_run),
-                onClick = { viewModel.runSimulation(distanceMeters.toDouble(), thicknessCm / 100.0, hasRebarMesh) },
+                onClick = { viewModel.runSimulation(distanceMeters.toDouble(), thicknessCm / 100.0) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Play,
                 containerColor = BansheeGreen,
@@ -141,7 +133,7 @@ fun SimulationScreen(
             )
             SecondaryButton(
                 text = stringResource(R.string.simulation_button_sweep),
-                onClick = { viewModel.runDistanceSweep(thicknessCm / 100.0, hasRebarMesh) },
+                onClick = { viewModel.runDistanceSweep(thicknessCm / 100.0) },
                 enabled = !state.isRunning,
                 icon = BansheeIcons.Chart,
                 contentColor = BansheeGreen,
@@ -207,8 +199,7 @@ private fun SimulationResultCard(report: PipelineReport) {
         MetricRow(stringResource(R.string.simulation_metric_attenuation), "${"%.1f".format(report.attenuationDb)} dB")
         MetricRow(stringResource(R.string.simulation_metric_channel_snr), "${"%.1f".format(report.snrDb)} dB")
         MetricRow(stringResource(R.string.simulation_metric_ber), "${"%.1f".format(report.bitErrorRate * 100)}%")
-        MetricRow(stringResource(R.string.simulation_metric_distance), "${report.horizontalDistanceMeters.toInt()} m" +
-            if (report.hasRebarMesh) stringResource(R.string.simulation_depth_mesh_suffix) else "")
+        MetricRow(stringResource(R.string.simulation_metric_distance), "${report.horizontalDistanceMeters.toInt()} m")
         report.decodedTriage?.let {
             MetricRow(stringResource(R.string.simulation_metric_decoded_triage), stringResource(it.priority.labelRes))
         }
