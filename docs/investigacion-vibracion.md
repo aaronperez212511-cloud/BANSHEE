@@ -1,6 +1,6 @@
 # BANSHEE — Investigación: vibración del LRA a través de concreto y recepción con acelerómetro a 200 Hz
 
-Fecha: 9 nov 2026. Rama revisada: `feat/ook-pivot`. Solo lectura: no se editó ni compiló nada. Las líneas de código citadas en §5 y §7 son del simulador anterior a PR #3 (`fix/simulator-real-values`).
+Fecha: 9 nov 2026. Rama revisada: `feat/ook-pivot`. Solo lectura: no se editó ni compiló nada. Las líneas de código citadas en §5 y §7 son del simulador anterior a PR #3 (`fix/simulator-real-values`). Actualizado el 10 nov 2026: se agrega §10 (revisión de ecuaciones) y se corrige el punto 7 de §8.
 
 Regla: cada número lleva su fuente. "Cálculo" = derivado con fórmulas estándar a partir de valores con fuente (entradas indicadas). "Sin fuente" = no se encontró dato; se propone cómo medirlo.
 
@@ -181,7 +181,7 @@ No cambiar: `DEFAULT_LRA_RESONANCE_HZ = 175.0` (SCS:43) y `SYMBOL_GAP_MS = 50` (
 4. **Filtro del chip.** Si el MiraMEMS filtra a ODR/2, la portadora de 175 Hz llega muy atenuada. Se mide (§9, paso 1).
 5. **LRA cerca de 200 Hz.** Si un teléfono resuena en 190–210 Hz, el alias se pierde. Se mide (§9, paso 2).
 6. **Resonancia de la losa.** La losa puede seguir vibrando después de los 50 ms de pausa y llenar los símbolos "0". Se mide (§9, paso 6).
-7. **Mayor palanca (receptor, solo propuesta):** filtro angosto (Goertzel) de ~5 Hz sobre el alias (25 Hz para f_r = 175 Hz), estimado en el preámbulo. El ruido baja de ~95 Hz de ancho a ~5 Hz: ≈ +12.8 dB (10·log10(95/5)). Segunda palanca: muestrear a ≥ 400–500 Hz con el permiso ya declarado.
+7. **Palanca del receptor (solo propuesta, medida en §10):** un filtro angosto (Goertzel) de ~5 Hz sobre el alias (25 Hz para f_r = 175 Hz), estimado en el preámbulo, baja el ancho de ruido de ~95 Hz a ~5 Hz: 12.8 dB menos de potencia de ruido (10·log10(95/5)). Eso NO es la ganancia de detección, porque el receptor de energía ya promedia 30 muestras por símbolo. La cota ideal medida en §10 es ≈ 3.7 dB con la frecuencia conocida y < 1 dB si hay que buscarla. Segunda palanca: muestrear a ≥ 400–500 Hz con el permiso ya declarado.
 8. **Texto sin fuente en SESSION-STATE §2:** ">3 dB/m" para FSK de audio en concreto.
 
 ---
@@ -205,3 +205,95 @@ Criterio de éxito para la demo: 3 de 3 tramas con CRC válido en cada superfici
 ---
 
 No verificado: fracción de fuerza perpendicular del LRA, filtro del MiraMEMS, pérdida en grietas y escombro, valores numéricos de Kij en uniones, y mobilidad de la madera. Son cálculo o "sin fuente" hasta medirlos.
+
+---
+
+## 10. Revisión de las ecuaciones de detección (10 nov 2026)
+
+Origen: dos ecuaciones propuestas para el receptor (resonancia estocástica y Goertzel-Reinsch) y una revisión externa de su redacción. Aquí quedan corregidas y medidas con los parámetros reales de BANSHEE. Cada cifra sale de `docs/dsp/check-equations.js` (solo Node, sin librerías). Es una **cota ideal**: ruido blanco, sin ecos, sin cuantización y sin pérdida de sincronía. No es una predicción del receptor real (§1: necesita +5 a +8 dB).
+
+### 10.1 Resonancia estocástica
+
+Mal escrita: el lado izquierdo es la variable y no su derivada, y `f` se suma como fuerza (no es un umbral contra el que se compare):
+
+    x = −x(t) + f(x(t)) + s(t) + n(t)
+
+Forma canónica, sistema biestable tipo Langevin ([Gammaitoni et al., Rev. Mod. Phys. 70, 223 (1998)](https://journals.aps.org/rmp/abstract/10.1103/RevModPhys.70.223)):
+
+    ẋ(t) = a·x − b·x³ + s(t) + ξ(t)            ẋ = dx/dt
+    ⟨ξ(t)⟩ = 0,   ⟨ξ(t)·ξ(t′)⟩ = 2D·δ(t − t′)
+
+- Potencial U(x) = −a·x²/2 + b·x⁴/4. Dos mínimos en x = ±√(a/b). Barrera ΔU = a²/(4b).
+- Con D ≪ ΔU, el sistema cruza la barrera a la tasa de Kramers: r_K = (a/(√2·π))·e^(−ΔU/D) ([modelo y fórmula en Wikipedia, con las citas de Kramers 1940 y Hänggi et al. 1990](https://en.wikipedia.org/wiki/Stochastic_resonance)).
+- **El parámetro que faltaba es D.** El SNR de salida frente a D no crece siempre: sube, llega a un máximo y baja. Con poco ruido no se cruza la barrera. Con mucho, el ruido entierra la señal.
+- Regla de ajuste de tiempos (aproximada): la espera media entre cruces, 1/r_K, es cerca de la mitad del periodo de s(t). Con Ω = 2π/T_s y Ω ≪ a da D_opt ≈ ΔU / ln(a / (√2·Ω)). Cálculo propio a partir de la fórmula de r_K. El valor exacto depende de la amplitud de s(t) y de cómo se defina el SNR: se barre D en simulación.
+
+**En BANSHEE.** El receptor actual (`OokFrameReceiver`) es un detector de energía: no tiene ningún elemento biestable. Lo más parecido es el *dither* del cuantizador del acelerómetro, y eso hoy no se puede evaluar:
+
+- El simulador no modela cuantización (§5, última fila).
+- El paso del MiraMEMS no está medido (§3, §9 paso 1: `Sensor.getResolution()` y rango).
+- El ruido propio por muestra es 0.6–1.5 mg (§3). Con paso de 1 mg (±2 g) ya cubre medio paso y añadir ruido solo resta SNR. Con paso de 4 mg (±8 g) no lo cubre. Se decide midiendo, no suponiendo.
+
+### 10.2 Goertzel-Reinsch
+
+Mal copiado: `dv[n] = x[n] − 4202·v[n−1] + dv[n−1]`. El `4202` es `4·sin²(ω₀/2)` con los símbolos perdidos (el `0` suelto es ω₀ y `2k/N` es 2πk/N).
+
+Correcto:
+
+    ω₀ = 2π·k/N                      (o 2π·f/fs para una frecuencia cualquiera)
+    ε  = 4·sin²(ω₀/2) = 2 − 2·cos ω₀
+    dv[n] = x[n] − ε·v[n−1] + dv[n−1]
+    v[n]  = v[n−1] + dv[n]
+    |X|²  = v[N−1]² + v[N−2]² − 2·cos(ω₀)·v[N−1]·v[N−2]
+
+Salen del Goertzel clásico y[n] = x[n] + 2·cos(ω₀)·y[n−1] − y[n−2] con d[n] = y[n] − y[n−1] y la identidad 2 − 2·cos ω₀ = 4·sin²(ω₀/2) (v ≡ y). Referencias: error del Goertzel clásico en Gentleman, *Computer Journal* 12(2), 160–165, 1969 ([PDF](https://academic.oup.com/comjnl/article-pdf/12/2/160/1021722/120160.pdf)). La modificación de Reinsch está descrita en Smoktunowicz y Wróbel, 2004 ([arXiv:math/0407177](https://arxiv.org/abs/math/0407177)), que la probaron y obtuvieron resultados comparables a los del Goertzel estándar.
+
+Estabilidad (cálculo): la parte homogénea tiene traza 2 − ε y determinante 1, así que los autovalores quedan en el círculo unitario para 0 ≤ ε ≤ 4. Con ε = 4202 el módulo es ≈ 4200 y v[n] se desborda en float32 en n = 11 (medido). La revisión externa dice que cerca de ω₀ ≈ π conviene la variante con cos²(ω₀/2); no se verificó aquí.
+
+Pruebas externas reproducidas en Node con float32 (`Math.fround`):
+
+| Prueba | Resultado |
+|---|---|
+| A. N = 1000, k = 60, tono más ruido | Clásico, Reinsch y DFT coinciden a 6 decimales |
+| B. N = 50 000, k = 1 (ω₀ = 1.26e-4) | Error relativo: clásico **3.9e-1**, Reinsch **2.8e-6**. Reinsch sí ayuda cuando ω₀ ≪ 1 |
+| C. ε = 4202 | Se desborda a −∞ en n = 11 |
+
+**En BANSHEE el régimen es otro.** El sensor muestrea a 200 Hz y el LRA (150–235 Hz) está sobre Nyquist: llega aliasado (§4). Ojo con una suposición equivocada de la revisión externa: "200 Hz necesita fs ≥ 400 Hz". 200 Hz es la tasa de muestreo, no el tono, y el diseño muestrea por debajo de Nyquist a propósito.
+
+| f_LRA | Alias a fs = 200 Hz | ω₀ (rad) | ε | Error float32, clásico | Error float32, Reinsch |
+|---|---|---|---|---|---|
+| 150 Hz | 50 Hz | 1.5708 | 2.0000 | 5.2e-8 | 1.2e-8 |
+| 175 Hz | 25 Hz | 0.7854 | 0.5858 | 2.2e-8 | 7.7e-8 |
+| 235 Hz | 35 Hz | 1.0996 | 1.0920 | 5.4e-8 | 3.8e-8 |
+| 200 Hz | 0 Hz | 0 | 0 | 1.3e-6 | 6.9e-9 |
+
+Ventana de N = 30 muestras (la de decisión). Con N = 300 el error es del mismo orden (1e-7 a 5e-7), salvo en 200 Hz. En 200 Hz el tono se vuelve una constante y el pasa-altos de 5 Hz lo borra (§1, condición 2), así que esa fila no importa en la práctica.
+
+**Conclusión:** con ω₀ entre π/4 y π/2, el Goertzel clásico en float32 ya llega a ~1e-7. **Reinsch no hace falta** en BANSHEE. Su ventaja aparece solo cuando ω₀ ≪ 1 (mucho sobremuestreo).
+
+### 10.3 ¿Cuánto ganaría un Goertzel frente al receptor de energía actual?
+
+Cada bit Manchester compara una mitad con vibración contra una mitad sin ella, con una ventana de 150 ms = 30 muestras (`OokFrameReceiver`: 6 bins de 25 ms menos la guarda). Monte Carlo de 40 000 pruebas por punto, fase aleatoria, alias elegido al azar entre 10 y 60 Hz. SNR por muestra = A²/(2σ²). Una trama de 40 bits (24 de datos y 16 de CRC) llega sana la mitad de las veces con BER = 1.7 % ((1 − BER)⁴⁰ = 0.5).
+
+| Detector | SNR por muestra para BER 1.7 % |
+|---|---|
+| Energía (receptor actual) | +0.4 dB |
+| Goertzel, frecuencia conocida | −3.3 dB (3.7 dB mejor) |
+| Goertzel, banco de 19 bins de 5 a 95 Hz (frecuencia desconocida) | −0.4 dB (0.8 dB mejor) |
+
+La fórmula del Goertzel con frecuencia conocida es exacta para este modelo (función generadora de la χ² no central): P(error) = ½·exp(−N·SNR/4). Con N = 30 y P = 1.7 % da −3.5 dB, de acuerdo con el −3.3 dB medido. El de energía se midió por simulación.
+
+Lectura:
+
+- **No cierra la brecha de la losa.** Una losa de 15 cm (caso típico) tiene 15.4 a 19.3 dB bajo cero por muestra en contacto (`app/sweep-result.txt`): le faltan 16 a 20 dB al receptor de energía y 12 a 16 dB al Goertzel con frecuencia conocida.
+- **La frecuencia no se conoce.** La resonancia del LRA cambia por modelo (§4), así que el caso realista es el banco: menos de 1 dB.
+- **Lo que limita es la energía por bit.** Con frecuencia conocida el SNR necesario es 4·ln(1/(2P))/N: baja 3 dB cada vez que se duplica la duración del símbolo. Ganar 10 dB pide símbolos 10 veces más largos, o sumar tramas repetidas (la baliza repite cada 30 s). Ideas sin probar.
+- **Cota, no predicción.** El receptor real pide +5 a +8 dB y no +0.4 dB: la diferencia es sincronía, ecos y suma de ejes. Antes de afirmar cualquier ganancia hay que implementar el Goertzel en `OokFrameReceiver` y correrlo en `PipelineSimulator`.
+
+### 10.4 Redacción para Devpost, blog y video
+
+- Cambiar "inquebrantable", "estabilidad absoluta" y "garantiza" por "estable en el régimen X" y "mejora la detección bajo las condiciones Y".
+- No hay base para "10 m a través de concreto": §6 estima ~0 m en losa de 10–20 cm con el receptor actual.
+- No presentar Goertzel-Reinsch como lo que arregla la señal perdida: §10.2 y §10.3 dicen lo contrario.
+
+No verificado en §10: variante de Reinsch cerca de ω₀ ≈ π, D_opt exacto para una s(t) concreta, paso de cuantización del MiraMEMS y cualquier ganancia de un Goertzel dentro del receptor real.
