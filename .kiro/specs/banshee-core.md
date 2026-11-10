@@ -29,7 +29,7 @@ Especificación técnica completa del pipeline de transmisión/recepción sísmi
 **Acceptance Criteria:**
 - [x] El acelerómetro se muestrea a 5000 µs (200 Hz); el receptor usa los timestamps del sensor, no el conteo de muestras
 - [x] El detector de Barker-13 identifica el inicio de la trama con Pearson ≥ 0.6 sobre la envolvente de energía
-- [x] El detector de energía OOK demodula el payload con umbral medido en el preámbulo
+- [x] Cada bit Manchester se decide comparando la energía de sus dos mitades (sin umbral global); pesos por eje medidos en el preámbulo
 - [x] Solo se acepta un paquete con CRC-16 válido; 10 min de ruido puro producen 0 paquetes (test JVM)
 - [ ] Verificar en hardware: resonancia real del LRA (log `LRA: resonancia=`) lejos de 200 Hz
 - [ ] El receptor muestra fuerza de señal (SNR estimado) en la UI
@@ -91,7 +91,7 @@ Especificación técnica completa del pipeline de transmisión/recepción sísmi
                                                ↓
                               pasa-altos 5 Hz → energía por eje → bins de 25 ms
                                                ↓
-                              sincronía Barker-13 (Pearson) → umbral del preámbulo
+                              sincronía Barker-13 (Pearson) → decisión Manchester por mitades (sin umbral global)
                                                ↓
                               CRC-16 válido → TriageDecoder.decode() → TriageResult
 ```
