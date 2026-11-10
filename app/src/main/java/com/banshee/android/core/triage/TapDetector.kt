@@ -80,6 +80,9 @@ class TapDetector(
     private var warmupTriggerSeen = false
     private var lastTapNs = Long.MIN_VALUE
     private var quietLta = 0.0              // ruido de fondo de la ultima muestra fuera de evento
+    private val recent = DoubleArray(RECENT_SAMPLES)   // ultimas muestras de la senal (ventana de ~60 ms)
+    private var recentIdx = 0
+    private var recentPeak = 0.0            // mayor valor de esa ventana
 
     /** Ultima magnitud dinamica (m/s^2) y ultima muestra STA/LTA, para diagnostico. */
     var lastDynamic = 0.0
@@ -140,6 +143,15 @@ class TapDetector(
         val dynamic = sqrt(sumSq)
         lastDynamic = dynamic
 
+        // El STA/LTA dispara unas decenas de ms DESPUES de que empieza un golpe suave, cuando la
+        // senal ya bajo. Se recuerda el mayor valor de los ultimos ~60 ms para juzgar el golpe
+        // completo y no solo la cola que queda al disparar (un golpe de 0.6 m/s2 no se contaba).
+        recent[recentIdx] = dynamic
+        recentIdx = (recentIdx + 1) % RECENT_SAMPLES
+        var windowMax = 0.0
+        for (v in recent) if (v > windowMax) windowMax = v
+        recentPeak = windowMax
+
         // Rearme tras un golpe contado: la senal ya volvio bajo el piso.
         if (eventOpen && eventCounted) {
             belowFloorRun = if (dynamic < minDynamicMs2) belowFloorRun + 1 else 0
@@ -169,9 +181,9 @@ class TapDetector(
             eventOpen = true
             eventBackground = quietLta
         }
-        eventPeak = max(eventPeak, dynamic)
+        eventPeak = max(eventPeak, recentPeak)
 
-        if (!eventCounted && dynamic >= minDynamicMs2 &&
+        if (!eventCounted && recentPeak >= minDynamicMs2 &&
             (lastTapNs == Long.MIN_VALUE || timestampNs - lastTapNs > debounceMs * NS_PER_MS)
         ) {
             eventCounted = true
@@ -187,11 +199,16 @@ class TapDetector(
         eventCounted = false
         eventPeak = 0.0
         belowFloorRun = 0
+        // Que el golpe que acaba de terminar no cuente para el siguiente
+        recent.fill(0.0)
+        recentPeak = 0.0
     }
 
     companion object {
         private const val NS_PER_MS = 1_000_000L
         /** 4 muestras a 200 Hz = 20 ms bajo el piso: el golpe ya decayo. */
         const val REARM_SAMPLES = 4
+        /** 12 muestras a 200 Hz = 60 ms de memoria del pico. */
+        const val RECENT_SAMPLES = 12
     }
 }

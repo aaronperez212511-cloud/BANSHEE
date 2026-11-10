@@ -124,15 +124,42 @@ class TapDetectorTest {
         assertTrue("motivo registrado: ${r.rejections}", TapRejection.WARMUP in r.rejections)
     }
 
-    /** Un golpe bajo el piso no cuenta y queda registrado con su motivo. */
+    /**
+     * Un golpe bajo el piso (0.25 m/s2) no cuenta y queda registrado con su motivo. Fondo
+     * muy quieto para que el STA/LTA si dispare con un pico de solo 0.2.
+     */
     @Test
     fun weakTapIsReportedBelowFloor() {
         val det = TapDetector()
-        run(det, 0L, 3_000)
-        // Golpe suave que vibra a 80 Hz: dispara el STA/LTA pero no llega al piso
-        val r = run(det, 3_000_000_000L, 2_000, tapsMs = listOf(0L), peak = 1.8, decayMs = 30.0, ringHz = 80.0)
+        run(det, 0L, 3_000, axisNoise = 0.005)
+        val r = run(det, 3_000_000_000L, 2_000, tapsMs = listOf(0L), peak = 0.2, decayMs = 60.0, ringHz = 60.0, axisNoise = 0.005)
         assertEquals(0, r.count)
         assertTrue("motivo registrado: ${r.rejections}", TapRejection.BELOW_FLOOR in r.rejections)
+    }
+
+    /**
+     * Golpe suave sobre la mesa: 0.6 m/s2, dentro de lo medido en el NOTE 60 (0.27 a 1.28).
+     * Con el piso anterior (2.0) no contaba.
+     */
+    @Test
+    fun softTableTapCounts() {
+        val det = TapDetector()
+        run(det, 0L, 3_000, axisNoise = 0.01)
+        val r = run(det, 3_000_000_000L, 1_500, tapsMs = listOf(0L), peak = 0.6, decayMs = 40.0, ringHz = 60.0, axisNoise = 0.01)
+        assertEquals(1, r.count)
+    }
+
+    /**
+     * El ruido del sensor en reposo no cuenta como golpe. En el NOTE 60 la señal con el
+     * telefono quieto tuvo mediana 0.012 y percentil 90 de 0.056 m/s2 (253 muestras). Aqui
+     * el ruido es gaussiano de 0.04 por eje (magnitud con mediana cercana a 0.06), mayor que
+     * lo medido, durante 10 minutos. No sustituye la medida de campo.
+     */
+    @Test
+    fun restNoiseNeverCountsATap() {
+        val det = TapDetector()
+        val r = run(det, 0L, 600_000, axisNoise = 0.04)
+        assertEquals("golpes falsos en 10 min de reposo", 0, r.count)
     }
 
     @Test

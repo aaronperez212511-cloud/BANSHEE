@@ -403,7 +403,9 @@ class TriageEngine @Inject constructor(
         // del sensor. Antes se usaba |a| - 9.81: el error de calibracion del
         // sensor (NOTE 60: ~1.07 m/s^2 de sobra) inflaba la LTA y ahogaba los
         // golpes. Un golpe = UN evento STA/LTA cuyo pico supera el piso absoluto
-        // TAP_MIN_DYNAMIC_MS2; la voz del TTS o el temblor de mano no lo alcanzan.
+        // TAP_MIN_DYNAMIC_MS2. La voz del TTS no cuenta porque la escucha se cierra mientras
+        // habla. Con el piso en 0.25 el temblor de la mano ya puede contar: no hay medida
+        // de campo que diga lo contrario (pendiente de la próxima prueba).
         val tapped = tapDetector.process(
             event.timestamp,
             event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble()
@@ -418,7 +420,7 @@ class TriageEngine @Inject constructor(
         val sample = tapDetector.lastSample ?: return
         val dynamic = tapDetector.lastDynamic
         diagSamples++
-        if (dynamic > 1.0) {
+        if (dynamic > TAP_MIN_DYNAMIC_MS2) {
             Timber.w("DIAG tap-candidate: dynamic=${"%.2f".format(dynamic)} ratio=${"%.2f".format(sample.ratio)} sta=${"%.3f".format(sample.sta)} lta=${"%.3f".format(sample.lta)}")
         }
         if (diagSamples % 100 == 0L) {
@@ -591,7 +593,17 @@ class TriageEngine @Inject constructor(
         // El vibrador del NOTE 60 arranca ~100-150 ms después de pedirlo
         // (logcat 10 nov 2026 02:13:20: golpe a .374, vibración a .471-.512).
         const val FEEDBACK_LATENCY_MS  = 150L
-        const val TAP_MIN_DYNAMIC_MS2  = 2.0    // Piso absoluto del pico de un golpe: 2.0 m/s² ≈ 0.2 g (SensorEvent)
+        // Piso absoluto del pico de un golpe (m/s², señal tras el pasa-altos). Medido en el
+        // NOTE 60 (registros del 10 nov 2026): con el teléfono quieto (253 muestras) la señal
+        // tiene mediana 0.012, percentil 90 en 0.056 y percentil 99 en 0.505 (ese 1 % puede ser
+        // un golpe que cayó justo en la muestra); el fondo (LTA) tiene mediana 0.025.
+        // 10 eventos dispararon STA/LTA y no llegaron a 2.0: sus picos fueron 0.13 a 1.28 (el
+        // registro no distingue golpe suave de movimiento). Los 17 golpes contados pasaron de
+        // 2.0; su pico exacto no se registró. 0.25 es 10 veces el fondo mediano y 4.5 veces el
+        // percentil 90, y deja pasar 9 de esos 10 eventos (el de 0.13 no). Antes valía 2.0.
+        // Nada de esto prueba la tasa de falsos golpes en campo: se mide en la próxima prueba
+        // con las líneas "golpe ignorado" / "golpe detectado" del registro.
+        const val TAP_MIN_DYNAMIC_MS2  = 0.25
 
         /** Patrón de vibración (apagado, encendido, ...) de la confirmación de [answer]. */
         fun feedbackTimings(answer: Boolean?): LongArray = when (answer) {
