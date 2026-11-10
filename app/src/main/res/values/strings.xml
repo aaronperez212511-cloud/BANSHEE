@@ -62,8 +62,18 @@
 
     <!-- Simulation -->
     <string name="simulation_mode_title">DSP SIMULATION</string>
-    <string name="simulation_distance_label">Horizontal distance on the slab: %d m</string>
-    <string name="simulation_thickness_label">Concrete slab thickness: %d cm</string>
+    <string name="simulation_distance_label">Horizontal distance on the surface: %d m</string>
+    <string name="simulation_surface_label">Surface</string>
+    <string name="simulation_surface_wood">Wood 19 mm</string>
+    <string name="simulation_surface_slab">Slab %d cm</string>
+    <string name="simulation_frequency_label">Motor frequency (LRA resonance)</string>
+    <string name="simulation_source_label">Motor force and sensor noise</string>
+    <string name="simulation_source_typical">Typical (1.0 N, 150 µg/√Hz)</string>
+    <string name="simulation_source_best">Best (1.7 N, 60 µg/√Hz)</string>
+    <string name="simulation_button_map">Case map</string>
+    <string name="simulation_map_title">WHICH CASES GET THROUGH AT %1$d m · %2$s</string>
+    <string name="simulation_map_legend">Green = arrives in every run · Amber = sometimes · Red = never. Tap a cell to select it. Wood 19 mm is an unmeasured scenario.</string>
+    <string name="simulation_metric_case">Case</string>
     <string name="simulation_button_run">Simulate</string>
     <string name="simulation_button_sweep">Sweep</string>
     <string name="simulation_result_recovered">SIGNAL RECOVERED</string>
