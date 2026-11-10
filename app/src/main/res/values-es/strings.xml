@@ -56,8 +56,8 @@
 
     <!-- Simulation -->
     <string name="simulation_mode_title">SIMULACIÓN DSP</string>
-    <string name="simulation_depth_label">Profundidad de escombros: %d m</string>
-    <string name="simulation_noise_label">SNR en la fuente (contacto): %d dB</string>
+    <string name="simulation_distance_label">Distancia horizontal en la losa: %d m</string>
+    <string name="simulation_thickness_label">Grosor de la losa de concreto: %d cm</string>
     <string name="simulation_rebar_mesh">Malla de acero (varilla)</string>
     <string name="simulation_button_run">Simular</string>
     <string name="simulation_button_sweep">Barrido</string>
@@ -69,11 +69,11 @@
     <string name="simulation_metric_attenuation">Atenuación</string>
     <string name="simulation_metric_channel_snr">SNR del canal</string>
     <string name="simulation_metric_ber">Tasa error de bits</string>
-    <string name="simulation_metric_depth">Profundidad</string>
+    <string name="simulation_metric_distance">Distancia horizontal</string>
     <string name="simulation_depth_mesh_suffix"> + malla</string>
     <string name="simulation_metric_decoded_triage">Triaje decodificado</string>
     <string name="simulation_performance_curve">CURVA DE RENDIMIENTO</string>
-    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = profundidad (1–15 m)</string>
+    <string name="simulation_chart_legend">Verde = recuperada · Rojo = perdida · Altura = SNR · Eje X = distancia horizontal (0–15 m)</string>
 
     <!-- Triage questions -->
     <string name="triage_q_conscious">¿Puedes escucharme? Golpea UNA vez para SÍ, DOS veces para NO.</string>
