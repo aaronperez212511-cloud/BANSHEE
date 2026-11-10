@@ -138,6 +138,13 @@
     <string name="notification_channel_name">BANSHEE Emergency Beacon</string>
     <string name="notification_channel_desc">Seismic beacon active during seismic emergencies</string>
 
+    <!-- Rescuer mode notification: generic on purpose, it never shows triage or health data -->
+    <string name="notification_rescuer_title">BANSHEE — Rescuer mode</string>
+    <string name="notification_rescuer_listening">Geophone listening</string>
+    <string name="notification_rescuer_stop">Stop</string>
+    <string name="notification_rescuer_channel_name">BANSHEE Rescuer Mode</string>
+    <string name="notification_rescuer_channel_desc">Shown while the phone listens for victims with the geophone</string>
+
     <!-- Consent -->
     <string name="consent_title">Privacy and consent</string>
     <string name="consent_body">BANSHEE processes your location, FCM token, and triage health data to coordinate seismic rescue. Review the policy before enabling protection.</string>

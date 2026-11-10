@@ -138,6 +138,13 @@
     <string name="notification_channel_name">BANSHEE Beacon de Emergencia</string>
     <string name="notification_channel_desc">Baliza sísmica activa durante emergencias sísmicas</string>
 
+    <!-- Notificación del modo rescatista: genérica a propósito, nunca muestra triaje ni datos de salud -->
+    <string name="notification_rescuer_title">BANSHEE — Modo rescatista</string>
+    <string name="notification_rescuer_listening">Geófono escuchando</string>
+    <string name="notification_rescuer_stop">Detener</string>
+    <string name="notification_rescuer_channel_name">BANSHEE Modo Rescatista</string>
+    <string name="notification_rescuer_channel_desc">Se muestra mientras el teléfono escucha víctimas con el geófono</string>
+
     <!-- Consent -->
     <string name="consent_title">Privacidad y consentimiento</string>
     <string name="consent_body">BANSHEE procesa tu ubicación, el token FCM y datos de triaje de salud para coordinar el rescate sísmico. Revisa la política antes de activar la protección.</string>

@@ -2,6 +2,7 @@ package com.banshee.android.ui.rescuer
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.banshee.android.core.seismic.SeismicReceiver
@@ -10,6 +11,7 @@ import com.banshee.android.core.triage.DecodedPacket
 import com.banshee.android.core.triage.TriageDecoder
 import com.banshee.android.data.firebase.DetectedVictim
 import com.banshee.android.data.firebase.VictimSyncRepository
+import com.banshee.android.service.BansheeRescuerService
 import com.google.android.gms.location.LocationServices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,6 +39,20 @@ class RescuerViewModel @Inject constructor(
     val uiState: StateFlow<RescuerUiState> = _uiState.asStateFlow()
 
     init {
+        // 0. La escucha vive en SeismicReceiver (la inicia esta pantalla o el servicio de
+        //    primer plano). La pantalla la refleja, nunca la supone: si el sensor no arranco
+        //    o el servicio se detuvo, no dice que escucha.
+        viewModelScope.launch {
+            seismicReceiver.isListening.collect { listening ->
+                _uiState.update {
+                    it.copy(
+                        isListening = listening,
+                        currentSignalLevel = if (listening) it.currentSignalLevel else 0f
+                    )
+                }
+            }
+        }
+
         // 1. Recolectar paquetes demodulados → decodificar → subir a Firestore
         viewModelScope.launch {
             seismicReceiver.detectedPackets.collect { packet ->
@@ -149,15 +165,28 @@ class RescuerViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Inicia la escucha con el servicio de primer plano, para que siga con la pantalla
+     * apagada o la app en segundo plano (el servicio inicia el geofono). Si Android no
+     * deja arrancar el servicio, se escucha igual pero solo con la app visible.
+     */
     fun startListening() {
-        seismicReceiver.startListening()
-        _uiState.update { it.copy(isListening = true, currentSignalLevel = 0f) }
+        try {
+            context.startForegroundService(serviceIntent(BansheeRescuerService.ACTION_START_LISTENING))
+        } catch (e: RuntimeException) {
+            Timber.e(e, "RescuerViewModel: no arranco el servicio de primer plano; se escucha solo con la app visible")
+            seismicReceiver.startListening()
+        }
     }
 
     fun stopListening() {
         seismicReceiver.stopListening()
-        _uiState.update { it.copy(isListening = false, currentSignalLevel = 0f) }
+        // stopService solo actua si el servicio corre: no lo arranca para detenerlo
+        context.stopService(serviceIntent(BansheeRescuerService.ACTION_STOP_LISTENING))
     }
+
+    private fun serviceIntent(action: String) =
+        Intent(context, BansheeRescuerService::class.java).setAction(action)
 
     /**
      * Actualiza el estado del rescate de una víctima en el mapa compartido.
@@ -176,7 +205,8 @@ class RescuerViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        seismicReceiver.stopListening()
+        // Salir del modo rescatista detiene la escucha y el servicio
+        stopListening()
     }
 
     companion object {

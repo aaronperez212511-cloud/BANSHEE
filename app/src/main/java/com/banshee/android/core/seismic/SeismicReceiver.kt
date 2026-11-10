@@ -64,10 +64,20 @@ class SeismicReceiver @Inject constructor(
     /** Ultimos HISTORY_BINS niveles en dB sobre el piso (mas reciente al final). */
     val liveLevelDb: StateFlow<List<Float>> = _liveLevelDb.asStateFlow()
 
-    private var isListening = false
+    private val _isListening = MutableStateFlow(false)
+
+    /**
+     * true mientras el acelerometro esta registrado. Es la unica fuente de verdad de la
+     * escucha: la pantalla del rescatista y el servicio de primer plano la leen de aqui,
+     * asi ninguno afirma que escucha cuando el sensor no arranco o ya se detuvo.
+     */
+    val isListening: StateFlow<Boolean> = _isListening.asStateFlow()
 
     /**
      * Inicia el modo geofono de contacto.
+     *
+     * Un segundo inicio con la escucha activa no hace nada: reiniciarla tiraria la trama
+     * que se esta recibiendo (93 slots, 23.25 s) por un doble toque.
      *
      * @param samplingDelayUs  Periodo de muestreo en microsegundos (5000 us = 200 Hz).
      *                         Se evita SENSOR_DELAY_FASTEST (0 us) porque desde API 31
@@ -78,19 +88,30 @@ class SeismicReceiver @Inject constructor(
             Timber.e("Acelerometro MEMS no disponible en este dispositivo")
             return
         }
+        if (_isListening.value) return
         frameReceiver.reset()
         resetLiveLevel()
-        sensorManager.registerListener(this, accelerometer, samplingDelayUs)
-        isListening = true
-        Timber.i("SeismicReceiver: geofono activo, periodo ${samplingDelayUs} us (minDelay del sensor ${accelerometer.minDelay} us)")
+        if (!sensorManager.registerListener(this, accelerometer, samplingDelayUs)) {
+            Timber.e("SeismicReceiver: el sistema rechazo registrar el acelerometro")
+            return
+        }
+        _isListening.value = true
+        // Datos que reporta el propio sensor (no se suponen): sirven para fijar el paso de
+        // cuantizacion y la tasa maxima de cada telefono.
+        Timber.i(
+            "SeismicReceiver: geofono activo, periodo ${samplingDelayUs} us; sensor ${accelerometer.name} " +
+                "(${accelerometer.vendor}): minDelay ${accelerometer.minDelay} us, " +
+                "resolucion ${accelerometer.resolution} m/s2, rango ${accelerometer.maximumRange} m/s2"
+        )
     }
 
     fun stopListening() {
         sensorManager.unregisterListener(this)
-        isListening = false
+        val wasListening = _isListening.value
+        _isListening.value = false
         frameReceiver.reset()
         resetLiveLevel()
-        Timber.i("SeismicReceiver: geofono detenido")
+        if (wasListening) Timber.i("SeismicReceiver: geofono detenido")
     }
 
     override fun onSensorChanged(event: SensorEvent) {
