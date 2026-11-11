@@ -1,6 +1,6 @@
 # Plan: cuentas de rescatista y reglas de Firestore
 
-**Estado:** solo plan, 10 nov 2026. No se cambió código y no se desplegó nada.
+**Estado:** solo plan, 10 nov 2026. **No aprobado para la entrega del hackathon.** El dueño decidió dejar todo como está. Se conserva como hoja de ruta ("Qué sigue", [`entrega/whats-next.md`](entrega/whats-next.md)). No se cambió código y no se desplegó nada.
 
 **Repos y ramas:** BANSHEE `feat/ook-pivot` ([PR #23](https://github.com/aaronperez212511-cloud/BANSHEE/pull/23)) y BANSHEE-OPS `fix/demo-token-secret` ([PR #11](https://github.com/aaronperez212511-cloud/BANSHEE-OPS/pull/11)). Una rama y un PR por repo. El merge a `main` lo hace el dueño. Hoy BANSHEE-OPS está parado en `main`; el trabajo de este plan va en `fix/demo-token-secret`.
 

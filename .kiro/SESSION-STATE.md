@@ -333,9 +333,9 @@ Logcat en el NOTE 60 (CUBOT): los logs I/D de la app no aparecen hasta correr
 
 ## 10. MATERIALES DEL SUBMISSION (listos, en artefactos de sesion / repo)
 
-- Guion del video 3 min en ES y EN. Corregido: sin "infrasonico", sin afirmar C++, STA/LTA descrito
-  como deteccion de golpes de la victima. Estructura por los 5 criterios (Impact, Tech, Design,
-  Innovation, Presentation). Cierre: "cuando la red muere, la fisica sobrevive".
+- Guion del video (menos de 3 min, EN y ES): `docs/entrega/video-script.md` (reescrito el 10 nov: OOK + Barker-13 + CRC-16, sin chirp, sin
+  rangos en concreto). Lista de entrega: `docs/entrega/checklist.md`. "Que sigue": `docs/entrega/whats-next.md`.
+  Cierre: "cuando la red muere, la fisica sobrevive".
 - KIRO.md: write-up del uso de Kiro (specs, steering, hooks, crew, workflows, MCP) + seccion que
   apunta a .agents/tasks/ como evidencia.
 - Descripcion Devpost, post Social Blitz (empieza con #KiroweenHackathon26), articulo de Blog
@@ -361,8 +361,8 @@ Logcat en el NOTE 60 (CUBOT): los logs I/D de la app no aparecen hasta correr
 
 ## 12. PENDIENTES DEL USUARIO (no codigo)
 
-- REESCRIBIR guion del video, Devpost y blog: dicen "CSS chirp" y "SNR negativo". Ahora es OOK +
-  Barker-13 + CRC-16, y el barrido muestra que se necesita SNR positivo en la fuente.
+- Guion del video: REESCRITO el 10 nov (`docs/entrega/video-script.md`). Falta reescribir la descripcion de Devpost y el blog: si dicen
+  "CSS chirp" o "SNR negativo" estan mal; ahora es OOK + Barker-13 + CRC-16 y no hay alcance medido en concreto.
 
 - Grabar el video (2 telefonos + cisterna/concreto real).
 - Publicar post Social Blitz (#KiroweenHackathon26) y articulo de blog DURANTE el periodo de submission.
@@ -422,9 +422,13 @@ PENDIENTE DE MEDIR (no hay dato; no se inventa)
 SEGURIDAD/CONSENTIMIENTO (hallazgo, sin cambiar)
 - `firestore.rules` de BANSHEE-OPS deja leer `detected_victims` (con prioridad y respuestas de triaje) a cualquier usuario autenticado,
   y la autenticacion es anonima: cualquier instalacion de la app puede leer el estado de salud de las victimas. Esto contradice el
-  plan de cuentas aparte para rescatistas. Decision pendiente del dueño; el modo rescatista hoy no exige ninguna cuenta.
-- Plan (10 nov): `docs/plan-cuentas-rescatista-y-reglas.md`. Es solo un plan: no se cambio codigo ni se desplego nada. Faltan las decisiones D1 a D6 del dueño
-  y saber que es "la carpeta de secretos" (no existe una con ese nombre en los repos; lo mas parecido es Secret Manager).
+  plan de cuentas aparte para rescatistas. El modo rescatista hoy no exige ninguna cuenta.
+- DECISION DEL DUEÑO (10 nov, noche): NO aprobar el plan de cuentas; dejar todo como esta para la entrega del hackathon. El plan queda en
+  `docs/plan-cuentas-rescatista-y-reglas.md` como hoja de ruta ("Que sigue"), junto con la idea de un dispositivo prototipo dedicado
+  (`docs/entrega/whats-next.md`). No se cambio codigo ni se desplego nada. Sigue sin saberse que es "la carpeta de secretos" (no existe una
+  con ese nombre en los repos; lo mas parecido es Secret Manager).
+- ENTREGA: README (EN/ES), guion del video, lista de entrega y "Que sigue" estan en `docs/entrega/` y en los README (10 nov). Bloqueos
+  antes de hacer publicos los repos: token demo en el historial (S3), `main` desactualizado, APK sin publicar. Ver `docs/entrega/checklist.md`.
 
 INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
 - BANSHEE: PR #23 fusionado en `main` (merge `d9665f3`) despues de correr `testDebugUnitTest` sobre `8a6c39d`: 65 pruebas,

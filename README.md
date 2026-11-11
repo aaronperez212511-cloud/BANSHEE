@@ -1,6 +1,6 @@
 # BANSHEE 🔊📡
 
-> 🌐 Español: [README.es.md](README.es.md) · Privacy: [PRIVACY.md](PRIVACY.md)
+> 🌐 Español: [README.es.md](README.es.md) · Privacy: [PRIVACY.md](PRIVACY.md) · Built with Kiro: [KIRO.md](KIRO.md)
 
 > **Resurrection Category — Kiroween 2026**
 >
@@ -11,6 +11,8 @@
 ## What is BANSHEE?
 
 BANSHEE turns commercial Android smartphones into **interactive seismic transceivers** for disaster rescue. When a building collapses, victims are cut off in seconds. BANSHEE solves the problem through physics: it turns the **LRA vibration motor** into a low-frequency seismic horn that transmits through the rubble structure.
+
+Version 0.3.0 · Android (Kotlin, Jetpack Compose) · cloud backend in a second repository: [BANSHEE-OPS](https://github.com/aaronperez212511-cloud/BANSHEE-OPS).
 
 ## The Resurrection
 
@@ -44,17 +46,64 @@ BANSHEE App (ForegroundService + WakeLock 72h)
     ↓ Decode → victim triage status
 ```
 
+One frame is Barker-13 + 3 bytes + CRC-16 in Manchester: 93 symbols × 250 ms = 23.25 s. The beacon repeats it every 30 s.
+
 ## Eyes-free interface
 
 > 🔊 "Can you hear me? Knock the phone ONCE for YES, TWICE for NO."
 
 No screen. No sight. No network. A knock on the floor is enough.
 
+## Status: what is verified and what is not
+
+We separate measurements from estimates. Nothing below is a guess presented as a result.
+
+| Area | Status | Evidence |
+|------|--------|----------|
+| Frame, receiver, triage decoding | **Verified** in JVM unit tests (65 passed on 10 Nov 2026) | `app/src/test` |
+| Vibration motor → accelerometer → valid CRC-16 | **Verified on one phone** (self-test: the same phone transmits and listens). 10 of 11 frames decoded with a valid CRC | NOTE 60 |
+| Listening with the screen off | **Measured**: longest gap 2.0 s with the foreground service, 87.1 s without it | [`docs/evidencia/2026-11-10-mediciones.md`](docs/evidencia/2026-11-10-mediciones.md) |
+| Cloud pipeline (USGS poll every minute → FCM wake-up) | **Running** in production on Cloud Functions | BANSHEE-OPS |
+| One phone transmitting, another phone receiving through a surface | **Not measured yet** | Plan: [`docs/investigacion-vibracion.md`](docs/investigacion-vibracion.md) §9 |
+| Range through concrete | **Not measured.** The estimate for a 10–20 cm slab with today's phone hardware is about 0 m | Same document, §6 |
+
+In the channel simulator, wood reaches the 6 m tested (model not calibrated on real concrete). We do not claim any range through concrete.
+
+Every number in this repository is either measured (with its log in `docs/evidencia/`), calculated (with its source), or labelled *design, not measured*. The audit is in [`docs/auditoria-datos-genericos.md`](docs/auditoria-datos-genericos.md).
+
+## What's next
+
+BANSHEE is a prototype. The next steps, in order of how much they are already designed:
+
+1. **Measure it for real.** Two phones, then wood, then a 10 cm slab, then 15–20 cm. Success means 3 of 3 frames with a valid CRC on each surface ([plan](docs/investigacion-vibracion.md)).
+2. **Rescuer app with its own accounts.** Today every phone signs in anonymously and any signed-in install can read the shared victim map. The next version gives rescuers a separate sign-in, lets only approved rescuer accounts read and update the map, and keeps health details in a private document. Victims stay anonymous. Design: [`docs/plan-cuentas-rescatista-y-reglas.md`](docs/plan-cuentas-rescatista-y-reglas.md).
+3. **A dedicated prototype unit** built from what BANSHEE already proved: the same frame format, with a stronger actuator and a lower-noise sensor sampled fast enough not to alias the carrier, to detect a beacon sooner and from farther away. **Not built.** Details and limits: [`docs/entrega/whats-next.md`](docs/entrega/whats-next.md).
+
+## Build and run
+
+You need Android Studio (or the Android SDK and a JDK) and, for the physical test, two Android phones (minSdk 26) with a vibration motor and an accelerometer.
+
+`app/google-services.json` is **not** in the repository (it is git-ignored), and the build needs it because the Google services Gradle plugin is applied. Before building:
+
+1. Create a Firebase project and register the package `com.banshee.android`.
+2. Enable Anonymous sign-in in Authentication.
+3. Download `google-services.json` and put it in `app/`.
+4. Deploy the backend from [BANSHEE-OPS](https://github.com/aaronperez212511-cloud/BANSHEE-OPS) (`firebase deploy`).
+
+Then:
+
+```
+.\gradlew.bat testDebugUnitTest --no-configuration-cache
+.\gradlew.bat assembleDebug --no-configuration-cache
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The DSP simulator screen works without a connection to the backend.
+
 ## Stack
 
 - **Android:** Kotlin + Jetpack Compose + Hilt · minSdk 26
 - **DSP:** SeismicFrame, BarkerCode, LraTransmitter, OokFrameReceiver, SeismicReceiver
-- **Backend:** Firebase Cloud Functions + Firestore + FCM
+- **Backend:** Firebase Cloud Functions + Firestore + FCM + anonymous Authentication
 
 ## Privacy
 

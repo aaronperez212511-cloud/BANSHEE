@@ -92,7 +92,9 @@ The honest summary: BANSHEE is a hard project because the physics are unforgivin
 
 ---
 
-## Roadmap to production (out of scope for the hackathon, documented for honesty)
+## What's next, and roadmap to production (out of scope for the hackathon, documented for honesty)
+
+The next product steps are a rescuer app with its own accounts and a dedicated prototype unit for longer reach. Both are design only and not built: see [`docs/entrega/whats-next.md`](docs/entrega/whats-next.md) and [`docs/plan-cuentas-rescatista-y-reglas.md`](docs/plan-cuentas-rescatista-y-reglas.md). What is measured today and what is not is in the [README](README.md#status-what-is-verified-and-what-is-not).
 
 Some engineering is deliberately *not* done, because it serves production rather than the demo:
 
