@@ -32,6 +32,16 @@ The IDE Powers panel lists none installed for this project. The role of add-on c
 | **Scheduler** | A daily summary of the project at 08:00 (Mexico time). |
 | **Artifacts** | Saved summaries, for example "BANSHEE: fixes applied (9 Nov 2026)", with the simulator results table. |
 
+### The author's own research
+
+After the Research Lab campaign, the author kept researching and brought equations into the project, among them stochastic resonance and the Goertzel–Reinsch recurrence. They were not taken on faith. They were checked against the app's real numbers (200 Hz sampling, the energy-based receiver) with a script anyone can run, [`docs/dsp/check-equations.js`](docs/dsp/check-equations.js), and the results are in section 10 of [`docs/investigacion-vibracion.md`](docs/investigacion-vibracion.md):
+
+- A Goertzel filter gains at most about 3.7 dB when the frequency is known, and under 1 dB when it must be searched. That does not close the gap through a thick slab.
+- Stochastic resonance needs a bistable element. The receiver has none, and the sensor's smallest step was not known at the time.
+- "200 Hz sampling needs 400 Hz" does not apply: the receiver undersamples on purpose.
+
+None of them is in the receiver yet. The project rule is no change without evidence from the simulator.
+
 ### Property-based testing (PBT)
 
 Kiro's spec flow can turn requirements into executable properties and generate tests from them ([Kiro docs](https://kiro.dev/docs/specs/correctness/)). A property is a rule that must hold for any input, for example "decode(encode(x)) equals x". The tool tries many inputs and reports the smallest one that breaks the rule.
