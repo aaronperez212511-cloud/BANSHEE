@@ -45,11 +45,11 @@ Las reglas piden estos puntos. `KIRO.md` cubre unos y no otros:
 | Agentes personalizados | Sí (`wf-coder`, `semantic_reviewer`) |
 | MCP | Sí |
 | Workflows, con evidencia en `.agents/tasks/` | Sí |
-| Diferencias entre Kiro IDE, CLI, Web y Crew, si usaste varios | **Falta** |
+| Diferencias entre Kiro IDE, CLI, Web y Crew, si usaste varios | Sí (10 nov, sección "Which Kiro surfaces I used"). Revisa que describa bien tu uso del CLI |
 | Pruebas basadas en propiedades (PBT) | **Falta** |
-| Kiro Powers | **Falta** |
+| Kiro Powers | Sí (10 nov): el panel del IDE no tiene ninguno instalado y las apps de Kiro Crew cumplieron ese papel |
 
-No escribí los tres puntos que faltan porque no tengo los hechos. Si no usaste PBT o Powers, lo honesto es decirlo en una línea.
+Falta PBT. No lo escribí porque no tengo los hechos. Si no usaste PBT, lo honesto es decirlo en una línea.
 
 ## Premios adicionales
 

@@ -8,6 +8,22 @@ This document explains, honestly and specifically, how Kiro shaped that build.
 
 ---
 
+## Which Kiro surfaces I used, and in what order
+
+| Surface | How it was used in BANSHEE |
+|---|---|
+| **Kiro IDE** | Where the build started, right away. The specs, steering and hooks in `.kiro/` were written here, and the two workflow runs (`banshee-ui-polish`, `i18n-privacy`) are tracked in the IDE. Evidence: `.kiro/` and `.agents/tasks/`. |
+| **Kiro Crew** | After the first phase, day-to-day work moved to Kiro Crew. It keeps long sessions with memory, and it can run `adb`, Gradle, `git` and `gh`. It was used for the receiver fixes, the measurements on two phones, the data audit, issue triage and the documents. The handoff file `.kiro/SESSION-STATE.md` carries the project state between sessions. |
+| **Kiro CLI** | Signed up for it after starting with the IDE and Crew. |
+
+What differed in practice: the IDE is where specs, steering and hooks sit next to the code while you edit. Crew is where long, tool-heavy work ran without losing context between sessions. The state a Crew session needs is written down in `SESSION-STATE.md` on purpose, so any session can continue from it.
+
+### Kiro Powers
+
+The IDE Powers panel lists none installed for this project. The role of add-on capabilities was filled by Kiro Crew apps from its Library (enabled: Research Lab, Code Review Sage, Issue Radar, Task Runner, Spec Builder, and others). **Issue Radar** was used for issue triage on BANSHEE-OPS. The issues came from the 9 Nov 2026 code review (BANSHEE-OPS #2 to #10; BANSHEE #4 to #21).
+
+---
+
 ## Spec-driven development
 
 We did not vibe-code BANSHEE. The physics came first, then the specs, then the code.
