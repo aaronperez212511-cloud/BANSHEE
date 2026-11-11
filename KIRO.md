@@ -20,7 +20,29 @@ What differed in practice: the IDE is where specs, steering and hooks sit next t
 
 ### Kiro Powers
 
-The IDE Powers panel lists none installed for this project. The role of add-on capabilities was filled by Kiro Crew apps from its Library (enabled: Research Lab, Code Review Sage, Issue Radar, Task Runner, Spec Builder, and others). **Issue Radar** was used for issue triage on BANSHEE-OPS. The issues came from the 9 Nov 2026 code review (BANSHEE-OPS #2 to #10; BANSHEE #4 to #21).
+The IDE Powers panel lists none installed for this project. The role of add-on capabilities was filled by apps from the Kiro Crew Library. These left a trace in this build:
+
+| Crew app or feature | What it did here |
+|---|---|
+| **Research Lab** | Ran research cycles on how to raise the receiver's gain: a narrow Goertzel filter, faster sampling, the phone's pose on the surface, and sensor quantization. Each finding carries a confidence label (weak, moderate, strong), so they are hypotheses. One relied on a number from our own notes, a 5000 µs minimum sampling delay on the NOTE 60. Measuring on 10 Nov showed the app sees 4000 µs, and the note was corrected ([`docs/evidencia/2026-11-10-mediciones.md`](docs/evidencia/2026-11-10-mediciones.md)). |
+| **Code Review Sage** | Reviewed BANSHEE-OPS PR #1, "validations and rules of the backend" (S2, S4, S5, S7 to S9). The review produced 5 draft comments, 4 of them marked "should fix". |
+| **Issue Radar** | Issue triage on BANSHEE-OPS. The issues came from the 9 Nov 2026 code review (BANSHEE-OPS #2 to #10; BANSHEE #4 to #21). |
+| **Task Runner** | Opened to plan work. No runs are recorded. |
+| **Agent Worlds** | A live view of the project's agent sessions. |
+| **Scheduler** | A daily summary of the project at 08:00 (Mexico time). |
+| **Artifacts** | Saved summaries, for example "BANSHEE: fixes applied (9 Nov 2026)", with the simulator results table. |
+
+### Property-based testing (PBT)
+
+Kiro's spec flow can turn requirements into executable properties and generate tests from them ([Kiro docs](https://kiro.dev/docs/specs/correctness/)). A property is a rule that must hold for any input, for example "decode(encode(x)) equals x". The tool tries many inputs and reports the smallest one that breaks the rule.
+
+**BANSHEE does not use Kiro's PBT.** No property-testing library is in the project. It does have hand-written tests of the same kind:
+
+- `crcRejectsAnySingleBitError` flips each bit of a packet and requires the CRC-16 to reject it.
+- `noiseOnlyNeverProducesAPacket` feeds 10 minutes of seeded random noise and requires zero accepted packets.
+- `TriagePacketTest` checks that every priority survives encoding and decoding.
+
+The frame round trip and the CRC rules would be the first real properties to write.
 
 ---
 
