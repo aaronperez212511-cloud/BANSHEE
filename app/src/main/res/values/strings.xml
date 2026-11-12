@@ -10,12 +10,12 @@
     <string name="onboarding_mode_rescuer_hint">Search for victims with the geophone</string>
     <string name="onboarding_simulation">DSP simulation mode</string>
     <string name="onboarding_footer">Kiroween 2026 · Resurrection Category</string>
-    <string name="onboarding_registered_title">Device protected</string>
+    <string name="onboarding_registered_title">Alerts enabled</string>
     <string name="onboarding_registered_body">You\'ll get automatic alerts if an earthquake is detected in your area</string>
     <string name="onboarding_registering">Registering device…</string>
     <string name="onboarding_register_title">Protect your device</string>
     <string name="onboarding_register_body">Register to receive automatic seismic alerts</string>
-    <string name="onboarding_register_action">Enable protection</string>
+    <string name="onboarding_register_action">Enable alerts</string>
     <string name="onboarding_register_error">Registration failed</string>
 
     <!-- Beacon -->
@@ -102,9 +102,9 @@
     <string name="triage_intro_demo">BANSHEE activated. Demonstration mode. Playing scripted assessment.</string>
 
     <!-- Triage announcements (TTS) -->
-    <string name="triage_announce_green">Assessment complete. Green priority. Help is on the way. Stay calm.</string>
-    <string name="triage_announce_yellow">Assessment complete. Yellow priority. Do not move. Help is on the way.</string>
-    <string name="triage_announce_red">Assessment complete. Red priority. Rescuers alerted. Stay calm.</string>
+    <string name="triage_announce_green">Assessment complete. Green priority. Your beacon is active. Stay calm.</string>
+    <string name="triage_announce_yellow">Assessment complete. Yellow priority. Do not move. Your beacon is active.</string>
+    <string name="triage_announce_red">Assessment complete. Red priority. Your beacon is active. Stay calm.</string>
     <string name="triage_announce_black">BANSHEE active. Transmitting location.</string>
 
     <!-- Triage priority labels -->

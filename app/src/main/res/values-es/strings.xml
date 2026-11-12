@@ -10,12 +10,12 @@
     <string name="onboarding_mode_rescuer_hint">Buscar víctimas con el geófono</string>
     <string name="onboarding_simulation">Modo simulación DSP</string>
     <string name="onboarding_footer">Kiroween 2026 · Resurrection Category</string>
-    <string name="onboarding_registered_title">Dispositivo protegido</string>
+    <string name="onboarding_registered_title">Alertas activadas</string>
     <string name="onboarding_registered_body">Recibirás alertas automáticas si se detecta un sismo en tu zona</string>
     <string name="onboarding_registering">Registrando dispositivo…</string>
     <string name="onboarding_register_title">Protege tu dispositivo</string>
     <string name="onboarding_register_body">Regístrate para recibir alertas sísmicas automáticas</string>
-    <string name="onboarding_register_action">Activar protección</string>
+    <string name="onboarding_register_action">Activar alertas</string>
     <string name="onboarding_register_error">Error al registrar</string>
 
     <!-- Beacon -->
@@ -102,9 +102,9 @@
     <string name="triage_intro_demo">BANSHEE activado. Modo demostración. Reproduciendo evaluación guionizada.</string>
 
     <!-- Triage announcements (TTS) -->
-    <string name="triage_announce_green">Evaluación completada. Prioridad verde. Ayuda en camino. Mantente tranquilo.</string>
-    <string name="triage_announce_yellow">Evaluación completada. Prioridad amarilla. No te muevas. Ayuda en camino.</string>
-    <string name="triage_announce_red">Evaluación completada. Prioridad roja. Rescatistas alertados. Mantén la calma.</string>
+    <string name="triage_announce_green">Evaluación completada. Prioridad verde. Tu baliza está activa. Mantente tranquilo.</string>
+    <string name="triage_announce_yellow">Evaluación completada. Prioridad amarilla. No te muevas. Tu baliza está activa.</string>
+    <string name="triage_announce_red">Evaluación completada. Prioridad roja. Tu baliza está activa. Mantén la calma.</string>
     <string name="triage_announce_black">BANSHEE activo. Transmitiendo ubicación.</string>
 
     <!-- Triage priority labels -->

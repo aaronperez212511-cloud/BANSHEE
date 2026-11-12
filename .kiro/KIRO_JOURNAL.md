@@ -177,3 +177,32 @@ Left as is, for the owner
 - `KIRO.md` says "the sensor's smallest step was not known at the time". True as history; the step is now measured (0.976 mg NOTE 60, 0.244 mg Realme).
 
 Not in the repo, not audited: Devpost description, blog post, Social Blitz post, the video, the BANSHEE-OPS README.
+
+---
+
+## 2026-11-12 - Extra task: UI strings that promised more than the app can know
+
+Branch: `fix/ui-overpromise-strings` (from `origin/main` at `7ea38b5`, after PR #26 merged).
+
+Changed (string values only, keys untouched, both `values/` and `values-es/`)
+- `triage_announce_green`, `triage_announce_yellow`, `triage_announce_red`: "Help is on the way" and "Rescuers alerted" removed. The app cannot know
+  that anyone heard the signal or is coming. They now say the beacon is active, which is true (the beacon service transmits the triage priority
+  after the assessment). Colour word, "Do not move" (yellow) and the calm closing are kept.
+- `onboarding_registered_title`, `onboarding_register_action`: "Device protected" / "Enable protection" -> "Alerts enabled" / "Enable alerts" (ES "Alertas
+  activadas" / "Activar alertas"). Checked in `OnboardingViewModel` and `DeviceRegistrationRepository`: the registration signs in anonymously, reads
+  the last location and calls `registerDevice` with the FCM token so the backend can send seismic alerts. It is optional for beacon and rescuer mode, so
+  it is not what makes the phone a beacon. "Alerts active" was avoided because it can read as "an alert is active now".
+
+Verified
+- XML well-formed, 122 strings in each file, key sets identical, only the 10 values above differ.
+- `testDebugUnitTest`: 74 tests, 0 failures. `assembleDebug` (no build cache): BUILD SUCCESSFUL.
+
+Same or similar claims found elsewhere, reported and NOT changed
+- `triage_announce_black` ("BANSHEE active. Transmitting location." / "Transmitiendo ubicación."): the beacon transmits the triage priority, not the
+  location; GPS goes to Firestore only with a network.
+- `onboarding_register_title` ("Protect your device" / "Protege tu dispositivo") and `consent_body` ("before enabling protection" / "antes de activar la
+  protección") still say protection and now read oddly next to "Enable alerts".
+- `.kiro/specs/banshee-core.md` line 48 still lists the old spoken line "Prioridad roja. Rescatistas alertados."
+- `docs/diseno/inicio-opciones.html` (three mock-ups) shows "Protege tu dispositivo".
+- Code comments that say "protección" (`BansheeIcons.kt`, `OnboardingScreen.kt`, `OnboardingViewModel.kt`, `PrivacyConsentScreen.kt`), and historical files under `.agents/tasks/`.
+- `.kiro/steering/project.md` line 93 calls anonymous sign-in "protección inmediata" (it is the architecture note, not user-facing).
