@@ -60,3 +60,42 @@ Not verified
 
 Open
 - A Gradle run on every save of a core DSP file costs about 20 s on a warm daemon here (1 min 16 s on the first run in Task 1).
+
+---
+
+## 2026-11-12 - Task 4: honesty audit of the materials (no rewrite of what already complies)
+
+Branch: `docs/honesty-audit-materials` (from `origin/main` at `ec2f065`, after PRs #24 and #25; PR #26 still open).
+
+Method
+- Rules taken from `docs/investigacion-vibracion.md` §10.4 on `main`, plus the product-honesty rules of the task (rescuer accounts and
+  the prototype unit are future work; anonymous read access is stated plainly).
+- Every tracked `.md`, `.xml`, `.kt`, `.html`, `.json` and `.ts` file (without `docs/evidencia`) was scanned for the forbidden words
+  (unbreakable/guarantee/absolute, through-concrete, 10 m, stochastic, infrasound, chirp/CSS) and the listed files were read in full.
+- The privacy statements were checked against `BANSHEE-OPS/firestore.rules` (local clone, `main` at `4cebf65`), the app's Firestore calls
+  (`git grep`) and the exported functions of the backend.
+
+Changed (only what overshot)
+- `PRIVACY.md`, `PRIVACY.es.md`: "available to authorized rescuers" replaced by the real access (any installation with an anonymous
+  session reads the victim map); new section "Current limits of this prototype" (no rescuer accounts, no automatic deletion);
+  health retention now says "should be ... purged" like the GPS line already did.
+- `app/src/main/res/values/strings.xml`, `values-es/strings.xml` (`privacy_body`): same two facts in the in-app policy text. Key parity
+  unchanged (122 strings each).
+- `docs/entrega/video-script.md` (English voice-over): "a dedicated unit that can reach farther" -> "aims to reach farther" (the unit is not built
+  and its reach is unmeasured).
+- `docs/entrega/checklist.md`, blocker 4: marked resolved by this change.
+
+Already complied, left unchanged: `README.md`, `README.es.md`, `docs/entrega/whats-next.md`, `KIRO.md`.
+
+Findings left for the owner (not changed)
+- TTS announcements say "Help is on the way" (green, yellow) and "Rescuers alerted" (red). The app cannot know either. Product and life-safety wording.
+- "Device protected" / "Protect your device" / "Enable protection" in onboarding mean alert registration, not victim privacy; the word can be misread.
+- README heading "Why it works where others fail" sits above the explanation of the speaker loss and reads as a result; the status table below it says the range through concrete is not measured.
+- `checklist.md` blocker 2 still says the README, script and checklist are in an unpushed local commit (`95a6a8a`); they are in `main`.
+- `KIRO.md` says no equation is in the receiver yet; true on `main` today, stale if PR #26 (optional Goertzel flag, off by default) merges. It also does not
+  mention that the hook now runs `GoertzelReinschTest` (PR #25).
+- Backend deletion: `firestore.rules` on `main` forbid client deletes, and no function deletes records. The rules deployed on 7 Nov were not re-read.
+
+Not audited (not in the repo): Devpost description, blog post, Social Blitz post, the recorded video, the BANSHEE-OPS README.
+
+Not run: Gradle (host memory was critically low and only text and string resources changed). Strings were checked as well-formed XML with key parity.
