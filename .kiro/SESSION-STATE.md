@@ -436,3 +436,18 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
   BANSHEE_DEMO_TOKEN con un valor nuevo (el viejo esta en el historial, issue S3, #4). Decision pendiente del dueño.
 - Siguen abiertos los issues de la app (#4 a #21) y del backend (#2 a #10). Los marcados `arreglado-en-rama` ya estan en `main`;
   varios piden verificarse en el telefono antes de cerrarse (§0).
+
+---
+
+## 15. UPDATE 11 NOV 2026 - Goertzel-Reinsch JVM test (task 1 of 5)
+
+- Branch `test/goertzel-reinsch-jvm` from `origin/main`, one PR, not merged. Detail in `.kiro/KIRO_JOURNAL.md`.
+- New `core/seismic/Goertzel.kt` (classic + Reinsch, float64/float32, guard: eps must be in [0, 4]) and
+  `app/src/test/java/com/banshee/android/dsp/GoertzelReinschTest.kt`: 4 tests, 0 failures. Figures match
+  `docs/investigacion-vibracion.md` §10.2. Receiver unchanged.
+- Local `main` has 5 docs commits not on `origin/main` (aae60d6..391de3f: KIRO.md, README, docs/entrega).
+  They are NOT in this branch.
+- Next tasks (owner's order): 2) hook `dsp-physics-check` also runs GoertzelReinschTest on core/seismic or
+  core/acoustic changes; 3) Goertzel bank detector behind a flag in OokFrameReceiver, real BER vs energy
+  detector in PipelineSweepTest's sweep, written to §10.3; 4) apply §10.4 wording to the materials;
+  5) audit that nothing claims BANSHEE "uses stochastic resonance".

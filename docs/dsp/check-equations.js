@@ -1,3 +1,7 @@
+// Readable reference. Sections 1 and 2 are enforced as a JVM test in
+// app/src/test/java/com/banshee/android/dsp/GoertzelReinschTest.kt (docs/investigacion-vibracion.md §10.2).
+// Section 3 (Monte Carlo bound of §10.3) is not ported.
+//
 // Revision numerica de las ecuaciones pasadas (Goertzel-Reinsch y deteccion) con los
 // parametros reales de BANSHEE: sensor a 200 Hz, ranura de 250 ms, ventana de decision
 // de 150 ms = 30 muestras, resonancia del LRA 150-235 Hz (llega aliasada).

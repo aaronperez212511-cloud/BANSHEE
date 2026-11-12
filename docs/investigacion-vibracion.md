@@ -272,6 +272,8 @@ Ventana de N = 30 muestras (la de decisión). Con N = 300 el error es del mismo 
 
 **Conclusión:** con ω₀ entre π/4 y π/2, el Goertzel clásico en float32 ya llega a ~1e-7. **Reinsch no hace falta** en BANSHEE. Su ventaja aparece solo cuando ω₀ ≪ 1 (mucho sobremuestreo).
 
+JVM test: tests A, B and C and the N = 30 rows of the table above are enforced by `app/src/test/java/com/banshee/android/dsp/GoertzelReinschTest.kt`, which calls `core/seismic/Goertzel.kt`. That class also rejects any ε outside [0, 4] (`Goertzel.requireStableEpsilon`). `docs/dsp/check-equations.js` stays as the readable reference.
+
 ### 10.3 ¿Cuánto ganaría un Goertzel frente al receptor de energía actual?
 
 Cada bit Manchester compara una mitad con vibración contra una mitad sin ella, con una ventana de 150 ms = 30 muestras (`OokFrameReceiver`: 6 bins de 25 ms menos la guarda). Monte Carlo de 40 000 pruebas por punto, fase aleatoria, alias elegido al azar entre 10 y 60 Hz. SNR por muestra = A²/(2σ²). Una trama de 40 bits (24 de datos y 16 de CRC) llega sana la mitad de las veces con BER = 1.7 % ((1 − BER)⁴⁰ = 0.5).
