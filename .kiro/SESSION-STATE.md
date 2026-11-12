@@ -455,3 +455,16 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
   core/acoustic changes; 3) Goertzel bank detector behind a flag in OokFrameReceiver, real BER vs energy
   detector in PipelineSweepTest's sweep, written to §10.3; 4) apply §10.4 wording to the materials;
   5) audit that nothing claims BANSHEE "uses stochastic resonance".
+
+---
+
+## 16. UPDATE 11 NOV 2026 - guardrail hook runs GoertzelReinschTest (task 2 of 5)
+
+- PR #24 (Goertzel-Reinsch JVM test) is merged in `main`. Task 2 is on branch `chore/hook-goertzel-test`, one PR, not merged.
+- `.kiro/hooks/dsp-physics-check.json` now has 2 hooks. The first (5 physics checks, agent action) is unchanged. The second is a
+  `command` hook on `PostFileSave` for `.kt`/`.java` under `core/seismic` or `core/acoustic` that runs
+  `.\gradlew.bat testDebugUnitTest --tests "com.banshee.android.dsp.GoertzelReinschTest" --no-configuration-cache` (timeout 600 s).
+- That exact command was run: BUILD SUCCESSFUL, 4 tests, 0 failures.
+- NOT verified: a real save in Kiro IDE/CLI firing the hook, the shell Kiro uses on Windows, whether hand-made saves fire
+  `PostFileSave`. Details in `.kiro/KIRO_JOURNAL.md`.
+- Next: task 3 (Goertzel bank behind a flag in OokFrameReceiver, real BER vs energy detector, written to §10.3), then 4 and 5.

@@ -32,3 +32,31 @@ Open
 - The full unit suite was not run for this task (only this test was requested).
 - Language: `.kiro/steering/project.md` asks for Spanish comments; the owner asked for English in
   everything added to the repo from this task on. New code follows the owner.
+
+---
+
+## 2026-11-11 - Task 2: DSP guardrail also runs GoertzelReinschTest
+
+Branch: `chore/hook-goertzel-test` (from `main` after PR #24).
+
+Changed
+- `.kiro/hooks/dsp-physics-check.json`: added a second hook, `Goertzel-Reinsch numerics test`.
+  - trigger `PostFileSave`, matcher `core[/\\](seismic|acoustic)[/\\].+\.(kt|java)$` (accepts `/` and `\` separators), `timeout` 600 s.
+  - action `type: "command"`, command `.\gradlew.bat testDebugUnitTest --tests "com.banshee.android.dsp.GoertzelReinschTest" --no-configuration-cache`.
+  - The existing `DSP Physics Guardrail` hook (agent action, 5 physics checks) is untouched; the diff against `main` has 11 added lines and no removed lines.
+
+Why a command hook
+- Kiro's hooks schema (https://kiro.dev/docs/hooks/) supports `action.type: "command"` next to `"agent"`. A command runs in the project root. Exit code 0 adds stdout to the agent's context; any other exit code sends stderr to the agent and flags the hook as failed. Default timeout is 60 s; `timeout` is in seconds. So no workaround was needed.
+
+Verified
+- The JSON parses (2 hooks). The command string was read back from the file and executed as written: `BUILD SUCCESSFUL in 19s`, exit 0, `GoertzelReinschTest` 4 tests, 0 failures, 0 errors.
+- Matcher checked with PowerShell's regex engine: matches `core/seismic/OokFrameReceiver.kt` and `...\core\acoustic\SeismicFrame.kt`; does not match `core/triage/TriageEngine.kt`, a `.txt` under core/seismic, or the test file itself.
+
+Not verified
+- The hook was not fired by an actual save in Kiro IDE or CLI. This session cannot trigger `PostFileSave`. First real check: save a file under `core/seismic` and look for the Gradle run.
+- Kiro's docs do not say which shell runs command hooks on Windows. `.\gradlew.bat` works in cmd and PowerShell, not in bash. The repo only has `gradlew.bat` (no `gradlew`), so it is Windows-only already.
+- The docs describe `PostFileSave` as firing when the agent saves or modifies files; they do not say whether a save typed by hand fires it.
+- The matcher is tested against paths written both ways, but the docs do not say whether Kiro passes absolute or relative paths.
+
+Open
+- A Gradle run on every save of a core DSP file costs about 20 s on a warm daemon here (1 min 16 s on the first run in Task 1).
