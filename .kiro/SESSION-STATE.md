@@ -468,3 +468,17 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
 - NOT verified: a real save in Kiro IDE/CLI firing the hook, the shell Kiro uses on Windows, whether hand-made saves fire
   `PostFileSave`. Details in `.kiro/KIRO_JOURNAL.md`.
 - Next: task 3 (Goertzel bank behind a flag in OokFrameReceiver, real BER vs energy detector, written to §10.3), then 4 and 5.
+
+---
+
+## 18. UPDATE 12 NOV 2026 - honesty audit of the materials (task 4 of 5)
+
+- Branch `docs/honesty-audit-materials`, one PR, not merged. Cut from `origin/main` (`ec2f065`; PRs #24 and #25 merged, #26 open).
+- Privacy text now states the truth: any installation with an anonymous session can read the whole victim map (priority, answers, location,
+  status) and advance rescue status, there are no rescuer accounts, and nothing deletes records automatically. Changed in
+  `PRIVACY.md`, `PRIVACY.es.md` and the in-app `privacy_body` (EN and ES). Verified against `BANSHEE-OPS/firestore.rules` on `main`.
+- Rescuer accounts and the dedicated unit stay "what's next" only. README, README.es, whats-next and KIRO.md already complied.
+- Open for the owner: TTS says "Help is on the way" / "Rescuers alerted"; "Device protected" wording; README heading "Why it works where
+  others fail"; stale blocker 2 in `docs/entrega/checklist.md`. Details in `.kiro/KIRO_JOURNAL.md`.
+- Not in the repo, not audited: Devpost description, blog, Social Blitz post, video.
+- Next: task 5 (audit that nothing claims BANSHEE "uses stochastic resonance").

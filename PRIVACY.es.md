@@ -15,7 +15,7 @@ BANSHEE es una baliza sísmica de rescate que convierte un teléfono Android com
 ### 1. Ubicación GPS
 - **Qué:** Las coordenadas geográficas aproximadas del dispositivo.
 - **Por qué:** Para realizar una intersección geográfica con las alertas sísmicas entrantes (feeds de USGS), de modo que la app solo active su baliza cuando el dispositivo esté dentro de una zona afectada y los rescatistas puedan localizar a una víctima atrapada.
-- **Dónde:** Se almacena en Google Firestore (Google Cloud Platform), asociada a la identidad anónima del dispositivo.
+- **Dónde:** Se almacena en Google Firestore (Google Cloud Platform), asociada a la identidad anónima del dispositivo. La ubicación que se reporta de una víctima en el mapa compartido puede leerla cualquier instalación de la app con una sesión anónima (ver "Límites actuales de este prototipo" abajo).
 - **Retención:** Se conserva solo mientras hay una alerta activa y durante la operación de rescate. Debe eliminarse al cerrar la operación.
 
 ### 2. Token push FCM
@@ -27,8 +27,8 @@ BANSHEE es una baliza sísmica de rescate que convierte un teléfono Android com
 ### 3. Datos de triaje de salud
 - **Qué:** Las respuestas a las preguntas de triaje de la víctima — consciente (sí/no), respira sin dificultad (sí/no), dolor de pecho (sí/no), puede mover extremidades (sí/no), hay otros cerca (sí/no) — y la clasificación de prioridad resultante (RED / YELLOW / GREEN / BLACK) más las banderas de estado.
 - **Por qué:** Son **datos de emergencia compartidos con los rescatistas** para que puedan priorizar y coordinar el rescate de las víctimas atrapadas. Existen únicamente para ayudar a salvar vidas.
-- **Dónde:** Se almacenan en Firestore (GCP), asociados a la identidad anónima del dispositivo, y se ponen a disposición de los rescatistas autorizados.
-- **Retención:** Se conservan solo durante la operación de rescate activa y se eliminan después.
+- **Dónde:** Se almacenan en Firestore (GCP), asociados a la identidad anónima del dispositivo, y se muestran en el mapa compartido de víctimas. En este prototipo ese mapa no se limita a rescatistas: cualquier instalación de la app con una sesión anónima puede leerlo (ver "Límites actuales de este prototipo" abajo).
+- **Retención:** Deben conservarse solo durante la operación de rescate activa y eliminarse después (todavía no es automático; ver abajo).
 
 ### 4. Autenticación anónima de Firebase
 - **Qué:** Una identidad de autenticación anónima de Firebase (no se requiere nombre, correo, número de teléfono ni cuenta personal).
@@ -41,6 +41,13 @@ BANSHEE es una baliza sísmica de rescate que convierte un teléfono Android com
 - **Por qué:** Para que el backend procese las alertas sísmicas y transmita el estado de la víctima a los rescatistas casi en tiempo real.
 - **Dónde:** Google Cloud Platform (Firestore), sujeto a la seguridad de la infraestructura de Google y a las reglas de acceso del proyecto.
 - **Retención:** Regida por la retención por dato descrita arriba; los datos ligados a una operación de rescate deben eliminarse una vez concluida la operación.
+
+---
+
+## Límites actuales de este prototipo
+
+- **Quién puede leer el mapa de víctimas.** No hay cuentas de rescatista. El modo rescatista no pide inicio de sesión, y todos los teléfonos usan una sesión anónima de Firebase. Las reglas de la base de datos dejan que cualquier instalación con sesión (también anónima) lea todos los registros del mapa compartido: la prioridad de triaje, las respuestas sí/no, la ubicación y el estado del rescate. También dejan que cualquiera de esas instalaciones reporte una víctima y avance su estado de rescate. Un inicio de sesión aparte para rescatistas, reglas que limiten el mapa a cuentas de rescatista aprobadas y un documento privado para el detalle de salud están planeados y **no están construidos** ([qué sigue](docs/entrega/whats-next.md)).
+- **Sin eliminación automática.** Los plazos de retención de arriba son la política prevista. Nada en la app ni en el código del backend elimina todavía los registros de víctimas o dispositivos, así que permanecen hasta que alguien los borre a mano en la base de datos.
 
 ---
 

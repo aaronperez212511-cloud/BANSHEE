@@ -37,7 +37,7 @@ From the official Kiroween 2026 rules, section 4 (Submission requirements):
 | 1:40–2:10 | Rescuer phone: the listening bar moves, a card appears with the priority color, then the shared map | "The rescuer's phone uses its accelerometer as a contact geophone. It finds the sync pattern, reads the bits, and shows the triage only if the checksum is valid. A misread packet is thrown away." |
 | 2:10–2:30 | The simulator "case map" screen: green for wood, red for thick slabs | "We also show where it fails. In our simulator, wood works. Thick concrete does not, yet. We mark what we measured and what we only calculated." |
 | 2:30–2:48 | The `.kiro` folder: specs, steering, hooks. Then `.agents/tasks/*/verdict.json` | "Kiro made this possible. Specs held the physics. A steering file banned the speaker and conventional FSK. A hook checked every saved file against those rules." |
-| 2:48–2:58 | Title card: "When the network dies, physics survives." | "Next: rescuer accounts, and a dedicated unit that can reach farther. When the network dies, physics survives." |
+| 2:48–2:58 | Title card: "When the network dies, physics survives." | "Next: rescuer accounts, and a dedicated unit that aims to reach farther. When the network dies, physics survives." |
 
 ## The shot at 1:40 depends on one test
 
