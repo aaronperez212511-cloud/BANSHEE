@@ -509,3 +509,14 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
 - `KIRO.md`: "None of them is in the receiver yet." replaced by an exact sentence (bank behind an off-by-default flag, energy detector active,
   no measurable threshold gain).
 - All five planned tasks have a PR: #24, #25 and #27 merged, #26 and this one open.
+
+---
+
+## 20. UPDATE 12 NOV 2026 - UI strings that overpromised (extra task)
+
+- Branch `fix/ui-overpromise-strings`, one PR, not merged. Cut from `origin/main` (`7ea38b5`; #26 merged).
+- The spoken triage result no longer says "help is on the way" or "rescuers alerted"; it says the beacon is active. Onboarding says "Alerts enabled" /
+  "Enable alerts" instead of "protection" (registration = alerts only).
+- Still open: `triage_announce_black` says "Transmitting location" but the beacon sends priority only; "Protect your device" and `consent_body` still say
+  protection; spec line in `.kiro/specs/banshee-core.md`; mock-ups in `docs/diseno/`. Listed in `.kiro/KIRO_JOURNAL.md`.
+- Build: `testDebugUnitTest` 74 tests, 0 failures; `assembleDebug` BUILD SUCCESSFUL.
