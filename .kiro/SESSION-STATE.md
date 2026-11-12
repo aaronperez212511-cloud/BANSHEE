@@ -470,3 +470,15 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
 - Full unit suite: 74 tests, 0 failures. The energy detector remains the default.
 - Next: task 4 (apply §10.4 wording to materials), task 5 (audit "stochastic resonance"). Open question for the owner: whether a
   Goertzel-based or matched-filter synchroniser is worth a separate study, since sync is the measured bottleneck.
+
+---
+
+## 19. UPDATE 12 NOV 2026 - stochastic-resonance audit (task 5 of 5)
+
+- Branch `docs/stochastic-resonance-audit`, stacked on `study/goertzel-bank-vs-energy` (PR #26 still open), one PR, not merged. Retarget to `main`
+  after #26 merges.
+- No file claims BANSHEE uses stochastic resonance; it is only "evaluated, not applicable" (`KIRO.md`, `docs/investigacion-vibracion.md` §10). No
+  file says Goertzel or Goertzel-Reinsch fixes the lost signal.
+- `KIRO.md`: "None of them is in the receiver yet." replaced by an exact sentence (bank behind an off-by-default flag, energy detector active,
+  no measurable threshold gain).
+- All five planned tasks have a PR: #24, #25 and #27 merged, #26 and this one open.

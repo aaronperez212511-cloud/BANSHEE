@@ -79,3 +79,34 @@ Not done / not measured
   Anyone pulling this branch may need the same once.
 - PR #25 (task 2) was still open when this branch was cut, so this branch does not contain the hook change. Both PRs append
   to `.kiro/KIRO_JOURNAL.md` and `.kiro/SESSION-STATE.md`; expect a trivial conflict on whichever merges second.
+
+---
+
+## 2026-11-12 - Task 5: audit that nothing claims BANSHEE "uses stochastic resonance"
+
+Branch: `docs/stochastic-resonance-audit`, **stacked on `study/goertzel-bank-vs-energy` (PR #26)**, not on `main`. PR #26 was still open when
+this ran, and the KIRO.md correction (Goertzel bank exists behind a flag) is only true on that branch. The PR targets that branch; after #26
+merges, retarget it to `main` (`gh pr edit <number> --base main`) or let GitHub do it when the branch is deleted.
+
+Method
+- Searched every tracked text file (code, comments, docs, UI strings, scripts, HTML) for "estocástic", "stochastic", "bistab" and "dither", and the
+  file names for the same words; and for "goertzel" / "reinsch" plus "close the gap", "cierra la brecha", "arregla", "recupera la señal".
+
+Findings
+- Nothing in the repo claims BANSHEE uses, applies, implements or is based on stochastic resonance. It appears only in `KIRO.md` (evaluated, needs a
+  bistable element, the receiver has none) and in `docs/investigacion-vibracion.md` §10 (intro, §10.1 with the Gammaitoni model and the measured
+  quantisation step and noise). No code, UI string or file name mentions it. The only other hits are this journal and `SESSION-STATE.md`, which record the audit itself.
+- Nothing says that the Goertzel or Goertzel-Reinsch "fixes" or "recovers the lost signal". `KIRO.md` says it does not close the gap, §10.2/§10.3
+  conclude no, and §10.4 forbids presenting it that way.
+- Changed one sentence in `KIRO.md`: "None of them is in the receiver yet." was no longer exact after PR #26. Now it says stochastic resonance and
+  the Reinsch recurrence are not in the receiver, the Goertzel bank exists behind a flag that is off by default and that nothing in the app turns on
+  (`useGoertzel = true` appears only in tests), the active path stays the energy detector, and the bank gave no measurable threshold gain
+  (at most 0.1 dB, §10.3). The "does not close the gap" bullet is untouched.
+
+Left as is, for the owner
+- §10.1 says the quantiser dither "hoy no se puede evaluar" and then, two bullets later, evaluates it with the measured step and noise (0.6 steps in
+  X and Y, 2.8 in Z). The sentence predates the measurement. The conclusion that adding noise only costs SNR is already in the text. Not changed: it
+  is a technical passage.
+- `KIRO.md` says "the sensor's smallest step was not known at the time". True as history; the step is now measured (0.976 mg NOTE 60, 0.244 mg Realme).
+
+Not in the repo, not audited: Devpost description, blog post, Social Blitz post, the video, the BANSHEE-OPS README.
