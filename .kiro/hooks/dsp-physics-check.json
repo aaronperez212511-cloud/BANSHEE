@@ -9,6 +9,17 @@
         "type": "agent",
         "prompt": "Se guardó un archivo Kotlin/Java de BANSHEE. Verifica que NO viole las restricciones físicas críticas:\n1. NO se usa el altavoz para transmisión sísmica (solo LRA via VibrationEffect)\n2. NO se usa FSK convencional en escombros (solo OOK sobre la resonancia del LRA + Barker-13 + CRC-16)\n3. El WakeLock PARTIAL no se libera si el estado de alerta está activo\n4. El ForegroundService se inicia con startForegroundService(), no startService()\n5. Ningun triaje llega a la UI del rescatista sin CRC-16 valido, y el codigo no afirma un chirp/CSS que el LRA no puede producir\n\nSi encuentras alguna violación, repórtala con el archivo y línea exacta."
       }
+    },
+    {
+      "name": "Goertzel-Reinsch numerics test",
+      "description": "Runs only GoertzelReinschTest (docs/investigacion-vibracion.md 10.2) when Kotlin or Java code under core/seismic or core/acoustic is saved. Adds to the physics review above; does not replace it.",
+      "trigger": "PostFileSave",
+      "matcher": "core[/\\\\](seismic|acoustic)[/\\\\].+\\.(kt|java)$",
+      "timeout": 600,
+      "action": {
+        "type": "command",
+        "command": ".\\gradlew.bat testDebugUnitTest --tests \"com.banshee.android.dsp.GoertzelReinschTest\" --no-configuration-cache"
+      }
     }
   ]
 }
