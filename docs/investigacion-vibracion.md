@@ -291,7 +291,47 @@ Lectura:
 - **No cierra la brecha de la losa.** En el simulador, una losa de 15 cm tiene 15.4 a 19.3 dB bajo cero por muestra en contacto (salida de `PipelineSweepTest`, que regenera `app/sweep-result.txt`, archivo no versionado; el modelo usa coeficientes sin medir en un teléfono y fuerza y ruido de hojas de datos de otros componentes): le faltan 16 a 20 dB al receptor de energía y 12 a 16 dB al Goertzel con frecuencia conocida.
 - **La frecuencia no se conoce.** La resonancia del LRA cambia por modelo (§4), así que el caso realista es el banco: menos de 1 dB.
 - **Lo que limita es la energía por bit.** Con frecuencia conocida el SNR necesario es 4·ln(1/(2P))/N: baja 3 dB cada vez que se duplica la duración del símbolo. Ganar 10 dB pide símbolos 10 veces más largos, o sumar tramas repetidas (la baliza repite cada 30 s). Ideas sin probar.
-- **Cota, no predicción.** El receptor completo, en el simulador, pide +5 a +8 dB (§5, tabla principal) y el detector de energía ideal +0.4 dB. No se midió a qué se debe la diferencia; las causas posibles (sincronía, ecos, suma de ejes) son una hipótesis. Antes de afirmar cualquier ganancia hay que implementar el Goertzel en `OokFrameReceiver` y correrlo en `PipelineSimulator`.
+- **Cota, no predicción.** El receptor completo, en el simulador, pide +5 a +8 dB (§5, tabla principal) y el detector de energía ideal +0.4 dB. The three rows of the table above are this ideal bound (white noise, known timing). The bank was then implemented in `OokFrameReceiver` (flag `useGoertzel`, off by default) and measured in `PipelineSimulator`: see the next block.
+
+#### Measured in the simulator (12 Nov 2026)
+
+What was compared. The default receiver (`OokFrameReceiver()`, mean energy of each slot's decision window) against `OokFrameReceiver(useGoertzel = true)`. In the second, the per-slot, per-axis scalar is the maximum over a 19-bin Goertzel bank (5, 10, ..., 95 Hz, ω = 2π·f/200, `Goertzel.classicMagnitude`) of |X(f)|²/N on the high-pass samples of that window. The channel frequency is not given to the bank. Synchronisation (Pearson over 25 ms energy bins, too short for a Goertzel window) stays on energy in both variants, so it is identical. The axis-weight formula, the Manchester rule, erasures and CRC-16 are the same code; their input is the scalar above, so the weights and the `snrDb` and `slotDbOverThreshold` diagnostics also come from the bank when the flag is on. Both variants receive the same channel recording for every seed.
+
+1. The same sweep as `PipelineSweepTest` (4 f_r × 4 surfaces × 2 sources × 7 distances × 5 trials = 1120 trials per variant, same seeds). Test: `app/src/test/java/com/banshee/android/GoertzelVsEnergySweepTest.kt`. Output: `docs/evidencia/2026-11-12-goertzel-vs-energy-sweep.txt`.
+
+| | Energy (default) | Goertzel bank |
+|---|---|---|
+| Trials that synchronised | 216 | 216 |
+| Exact packets | 215 | 216 |
+| Payload bit errors over the synced trials | 1 of 8640 | 0 of 8640 |
+| Undetected errors (accepted packet different from the one sent) | 0 | 0 |
+
+Only one of the 224 cells differs: f_r = 175 Hz, slab 10 cm, best source, r = 0.5 m (received SNR −2.6 dB), where the energy receiver decoded 0 of 5 packets (one frame synchronised, with 1 bit error) and the bank decoded 1 of 5. This sweep is almost all saturated at 0/5 or 5/5, so it cannot place a threshold.
+
+2. A finer scan on the same pipeline. f_r = 150, 175 and 235 Hz, wood 19 mm, r = 0, contact SNR set from −12 to +12 dB in 1 dB steps by scaling the noise density, 100 seeds per point (7500 trials per variant). SNR at which the exact-packet rate first reaches the level (linear interpolation on the 1 dB grid). Output: `docs/evidencia/2026-11-12-goertzel-vs-energy-snr-scan.txt`.
+
+| f_r | 50 %, energy | 50 %, bank | 90 %, energy | 90 %, bank |
+|---|---|---|---|---|
+| 150 Hz | 2.0 dB | 2.0 dB | 7.6 dB | 7.7 dB |
+| 175 Hz | 1.8 dB | 1.7 dB | 6.4 dB | 6.4 dB |
+| 235 Hz | 1.9 dB | 1.9 dB | 7.5 dB | 7.5 dB |
+
+Pooled: exact packets 2959 (energy) against 2973 (bank) of 7500; 2974 trials synchronised. On the same recording, only the bank decoded 15 trials and only the energy receiver decoded 1. Payload bit errors over the synced trials: 16 against 1, of 118 960 bits. Undetected errors: 0 in both variants.
+
+Reading:
+
+- **Threshold gain: none measurable.** The SNR for 50 % and 90 % exact packets differs by at most 0.1 dB between variants, below the resolution of the scan (1 dB grid, 100 seeds per point). The ideal bound for an unknown frequency was 0.8 dB (table above). In the full simulated pipeline the gain is smaller than the bound.
+- **Why: synchronisation sets the threshold.** An exact packet cannot exceed the number of synchronised frames, and the energy receiver already decodes 2959 of the 2974 synchronised trials (99.5 %). Synchronisation reaches 50 % near +2 dB and 90 % only at about +6 to +8 dB, which is where the +5 to +8 dB of §5 comes from. So in this simulator the gap between the ideal energy detector (+0.4 dB) and the full receiver is the synchronisation stage. Which part of it (echoes, the sum of axes, the r ≥ 0.6 threshold) was not measured.
+- **Where the bank does help: the bit decision after synchronisation.** The energy receiver lost 15 synchronised frames to bit errors (0.5 %), at contact SNRs from −2 to +3 dB (f_r = 150 and 175 Hz also at +4 dB); the bank lost 1, at +8 dB (f_r = 150 Hz). This is a small gain on a small slice of trials. The bit-error counts are taken over synchronised trials only, so they are not the bit error rate of the decision at a given SNR.
+- **Decision: the energy detector stays the default.** `useGoertzel` stays `false` everywhere in the app.
+
+Limits of this measurement:
+
+- It is a simulation of a channel model with coefficients not measured on a phone (§5). The two-phone physical test is still the authority; no hardware value was used or needed.
+- The pipeline never decides bits where synchronisation fails, so the bank's effect on the decision at lower SNR is invisible here. A Goertzel-based synchroniser was not tried.
+- The bank assumes exactly 200 Hz sampling (`GOERTZEL_FS_HZ`) while the receiver bins by sensor timestamp. The simulator samples at exactly 200 Hz; the effect of a real rate error (§4) was not evaluated.
+- Run time and battery cost of the bank (19 recurrences × 3 axes × 93 slots per frame, plus a buffer of high-pass samples) were not measured. The simulation uses float64; §10.2 shows the classic recurrence in float32 is enough for N = 30.
+- Reproduce: `.\gradlew.bat testDebugUnitTest --tests "com.banshee.android.GoertzelVsEnergySweepTest" --no-configuration-cache` writes `app/goertzel-vs-energy-result.txt` and `app/goertzel-vs-energy-snr-scan-result.txt` (not versioned; copies in `docs/evidencia/`).
 
 ### 10.4 Redacción para Devpost, blog y video
 
@@ -299,4 +339,4 @@ Lectura:
 - No hay base para "10 m a través de concreto": §6 estima ~0 m en losa de 10–20 cm con el receptor actual.
 - No presentar Goertzel-Reinsch como lo que arregla la señal perdida: §10.2 y §10.3 dicen lo contrario.
 
-No verificado en §10: variante de Reinsch cerca de ω₀ ≈ π, D_opt exacto para una s(t) concreta, paso de cuantización del MiraMEMS y cualquier ganancia de un Goertzel dentro del receptor real.
+No verificado en §10: variante de Reinsch cerca de ω₀ ≈ π, D_opt exacto para una s(t) concreta, paso de cuantización del MiraMEMS y cualquier ganancia de un Goertzel dentro del receptor real de un teléfono (en el simulador: §10.3, sin ganancia medible en el umbral).

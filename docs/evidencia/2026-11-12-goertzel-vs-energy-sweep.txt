@@ -1,0 +1,307 @@
+Goertzel bank (19 bins, 5-95 Hz, unknown frequency) vs energy detector, same sweep as PipelineSweepTest
+Frame: Barker-13 + 24 bits + CRC-16 = 93 slots; 5 trials per cell, seed = distanceIndex*1000 + trial
+ok = exact packet with valid CRC; sync = frame found within half a slot of the true start (identical in both variants:
+synchronisation is the same energy-bin Pearson code); BER = payload bit errors / 40 over the synced trials only.
+SIMULATION of a channel model with unmeasured coefficients; the two-phone physical test is the authority.
+Columns per cell: received SNR per sample | energy ok/sync BER | goertzel ok/sync BER | dOk (goertzel - energy)
+
+f_r=150Hz wood 19mm typical(1.0N,150ug)
+  r=0.00m  SNR=  25.4dB | energy 4/4/5 BER=0.000 | goertzel 4/4/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  21.9dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  18.9dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=1.00m  SNR=  15.8dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=2.00m  SNR=  12.7dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=4.00m  SNR=   9.4dB | energy 4/4/5 BER=0.000 | goertzel 4/4/5 BER=0.000 | dOk=+0
+  r=6.00m  SNR=   7.4dB | energy 4/4/5 BER=0.000 | goertzel 4/4/5 BER=0.000 | dOk=+0
+
+f_r=150Hz wood 19mm best(1.7N,60ug)
+  r=0.00m  SNR=  37.9dB | energy 4/4/5 BER=0.000 | goertzel 4/4/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  34.5dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  31.4dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=1.00m  SNR=  28.4dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=2.00m  SNR=  25.2dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=4.00m  SNR=  22.0dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=6.00m  SNR=  20.0dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+
+f_r=150Hz slab 10cm typical(1.0N,150ug)
+  r=0.00m  SNR= -12.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -13.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -16.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -19.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -22.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -25.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -27.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=150Hz slab 10cm best(1.7N,60ug)
+  r=0.00m  SNR=   0.3dB | energy 1/1/5 BER=0.000 | goertzel 1/1/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  -0.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -3.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR=  -6.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR=  -9.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -12.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -14.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=150Hz slab 15cm typical(1.0N,150ug)
+  r=0.00m  SNR= -19.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -19.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -22.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -25.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -28.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -31.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -33.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=150Hz slab 15cm best(1.7N,60ug)
+  r=0.00m  SNR=  -6.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  -6.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -9.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -12.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -15.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -19.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -20.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=150Hz slab 20cm typical(1.0N,150ug)
+  r=0.00m  SNR= -24.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -24.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -26.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -29.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -32.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -35.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -37.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=150Hz slab 20cm best(1.7N,60ug)
+  r=0.00m  SNR= -11.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -11.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -14.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -17.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -20.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -23.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -25.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=175Hz wood 19mm typical(1.0N,150ug)
+  r=0.00m  SNR=  26.7dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  22.9dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  19.9dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=1.00m  SNR=  16.8dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=2.00m  SNR=  13.6dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=4.00m  SNR=  10.4dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=6.00m  SNR=   8.3dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+
+f_r=175Hz wood 19mm best(1.7N,60ug)
+  r=0.00m  SNR=  39.3dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  35.5dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  32.4dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=1.00m  SNR=  29.3dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=2.00m  SNR=  26.2dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=4.00m  SNR=  22.9dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=6.00m  SNR=  20.9dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+
+f_r=175Hz slab 10cm typical(1.0N,150ug)
+  r=0.00m  SNR= -10.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -12.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -15.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -18.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -21.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -24.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -26.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=175Hz slab 10cm best(1.7N,60ug)
+  r=0.00m  SNR=   1.7dB | energy 2/2/5 BER=0.000 | goertzel 2/2/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=   0.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -2.6dB | energy 0/1/5 BER=0.025 | goertzel 1/1/5 BER=0.000 | dOk=+1
+  r=1.00m  SNR=  -5.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR=  -8.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -11.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -13.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=175Hz slab 15cm typical(1.0N,150ug)
+  r=0.00m  SNR= -17.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -18.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -21.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -24.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -27.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -30.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -32.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=175Hz slab 15cm best(1.7N,60ug)
+  r=0.00m  SNR=  -5.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  -5.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -8.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -11.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -14.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -18.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -19.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=175Hz slab 20cm typical(1.0N,150ug)
+  r=0.00m  SNR= -22.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -23.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -25.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -28.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -31.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -34.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -36.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=175Hz slab 20cm best(1.7N,60ug)
+  r=0.00m  SNR= -10.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -10.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -13.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -16.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -19.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -22.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -24.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz wood 19mm typical(1.0N,150ug)
+  r=0.00m  SNR=  27.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  23.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  20.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR=  17.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR=  14.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR=  11.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR=   9.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz wood 19mm best(1.7N,60ug)
+  r=0.00m  SNR=  40.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  36.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  33.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR=  30.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR=  27.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR=  23.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR=  21.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz slab 10cm typical(1.0N,150ug)
+  r=0.00m  SNR=  -9.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -11.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -14.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -17.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -20.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -23.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -25.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz slab 10cm best(1.7N,60ug)
+  r=0.00m  SNR=   2.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=   1.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -1.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR=  -4.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR=  -7.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -11.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -13.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz slab 15cm typical(1.0N,150ug)
+  r=0.00m  SNR= -16.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -17.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -20.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -23.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -26.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -29.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -31.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz slab 15cm best(1.7N,60ug)
+  r=0.00m  SNR=  -4.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  -4.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -7.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -10.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -14.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -17.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -19.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz slab 20cm typical(1.0N,150ug)
+  r=0.00m  SNR= -21.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -21.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -24.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -27.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -30.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -34.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -35.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=200Hz slab 20cm best(1.7N,60ug)
+  r=0.00m  SNR=  -9.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  -9.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -12.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -15.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -18.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -21.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -23.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=235Hz wood 19mm typical(1.0N,150ug)
+  r=0.00m  SNR=  29.3dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  24.8dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  21.8dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=1.00m  SNR=  18.7dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=2.00m  SNR=  15.5dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=4.00m  SNR=  12.2dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=6.00m  SNR=  10.1dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+
+f_r=235Hz wood 19mm best(1.7N,60ug)
+  r=0.00m  SNR=  41.8dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=  37.4dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  34.3dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=1.00m  SNR=  31.2dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=2.00m  SNR=  28.1dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=4.00m  SNR=  24.8dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+  r=6.00m  SNR=  22.7dB | energy 5/5/5 BER=0.000 | goertzel 5/5/5 BER=0.000 | dOk=+0
+
+f_r=235Hz slab 10cm typical(1.0N,150ug)
+  r=0.00m  SNR=  -8.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -10.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -13.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -16.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -19.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -22.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -24.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=235Hz slab 10cm best(1.7N,60ug)
+  r=0.00m  SNR=   4.2dB | energy 3/3/5 BER=0.000 | goertzel 3/3/5 BER=0.000 | dOk=+0
+  r=0.25m  SNR=   2.3dB | energy 3/3/5 BER=0.000 | goertzel 3/3/5 BER=0.000 | dOk=+0
+  r=0.50m  SNR=  -0.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR=  -3.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR=  -6.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -10.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -11.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=235Hz slab 15cm typical(1.0N,150ug)
+  r=0.00m  SNR= -15.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -16.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -19.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -22.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -25.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -28.7dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -30.6dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=235Hz slab 15cm best(1.7N,60ug)
+  r=0.00m  SNR=  -2.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  -3.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR=  -6.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR=  -9.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -13.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -16.1dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -18.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=235Hz slab 20cm typical(1.0N,150ug)
+  r=0.00m  SNR= -20.4dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR= -20.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -23.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -26.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -29.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -33.0dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -34.9dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+f_r=235Hz slab 20cm best(1.7N,60ug)
+  r=0.00m  SNR=  -7.8dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.25m  SNR=  -8.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=0.50m  SNR= -11.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=1.00m  SNR= -14.2dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=2.00m  SNR= -17.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=4.00m  SNR= -20.5dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+  r=6.00m  SNR= -22.3dB | energy 0/0/5 BER=  n/a | goertzel 0/0/5 BER=  n/a | dOk=+0
+
+=== Totals over 224 cells x 5 trials = 1120 trials per variant ===
+exact packets: energy 215, goertzel 216 (delta 1)
+synced trials: energy 216, goertzel 216
+payload bit errors over synced trials: energy 1 of 8640, goertzel 0 of 8640
+cells where goertzel has more exact packets: 1, fewer: 0, equal: 223
+cells with synchronisation counts that differ between variants: 0
+
+=== Transition cells only (cells not saturated identically at 0/5 or 5/5 with equal bit errors): 9 ===
+exact packets: energy 25, goertzel 26 of 45 trials per variant
+payload bit errors (same synced trials counted per variant): energy 1, goertzel 0
+
+Undetected errors (accepted packet different from the one sent): energy 0, goertzel 0

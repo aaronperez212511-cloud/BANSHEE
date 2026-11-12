@@ -455,3 +455,18 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
   core/acoustic changes; 3) Goertzel bank detector behind a flag in OokFrameReceiver, real BER vs energy
   detector in PipelineSweepTest's sweep, written to §10.3; 4) apply §10.4 wording to the materials;
   5) audit that nothing claims BANSHEE "uses stochastic resonance".
+
+---
+
+## 17. UPDATE 12 NOV 2026 - Goertzel bank vs energy detector, measured in the simulator (task 3 of 5)
+
+- Branch `study/goertzel-bank-vs-energy`, one PR, not merged. Cut from `origin/main` (`a080acf`); PR #25 (hook) was still open.
+- `OokFrameReceiver(useGoertzel = false)` is the default and unchanged (`PipelineSweepTest` output byte-identical to the
+  pre-change one). `useGoertzel = true` replaces the per-slot energy by a 19-bin Goertzel-bank maximum (5 to 95 Hz);
+  synchronisation stays on energy. Nothing in the app sets the flag.
+- Result, simulator only: no measurable threshold gain (<= 0.1 dB at 50 % and 90 % exact packets; ideal bound was 0.8 dB).
+  Synchronisation sets the threshold. After sync the energy receiver loses 15 of 2974 frames (0.5 %), the bank 1. 0 undetected errors in both variants. Details: `docs/investigacion-vibracion.md` §10.3,
+  `docs/evidencia/2026-11-12-goertzel-vs-energy-*.txt`.
+- Full unit suite: 74 tests, 0 failures. The energy detector remains the default.
+- Next: task 4 (apply §10.4 wording to materials), task 5 (audit "stochastic resonance"). Open question for the owner: whether a
+  Goertzel-based or matched-filter synchroniser is worth a separate study, since sync is the measured bottleneck.

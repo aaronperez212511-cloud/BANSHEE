@@ -1,0 +1,97 @@
+Success rate vs contact SNR (r = 0), 100 seeds per point, same channel recording for both variants.
+SNR is set by scaling the noise density; 'ok' = exact packet; 'sync' = frame found (same in both variants);
+BER = payload bit errors / 40 over the synced trials. SIMULATION of a channel model with unmeasured coefficients.
+
+f_r=150Hz wood 19mm: contact SNR at 1.0 N and 150 ug/rtHz = 25.4 dB
+  SNR= -12 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR= -11 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR= -10 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -9 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -8 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -7 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -6 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -5 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -4 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -3 dB | sync   1/100 | energy ok   1 BER-errors   0 | goertzel ok   1 BER-errors   0
+  SNR=  -2 dB | sync   2/100 | energy ok   1 BER-errors   1 | goertzel ok   2 BER-errors   0
+  SNR=  -1 dB | sync  13/100 | energy ok  11 BER-errors   2 | goertzel ok  13 BER-errors   0
+  SNR=  +0 dB | sync  18/100 | energy ok  18 BER-errors   0 | goertzel ok  18 BER-errors   0
+  SNR=  +1 dB | sync  36/100 | energy ok  36 BER-errors   0 | goertzel ok  36 BER-errors   0
+  SNR=  +2 dB | sync  50/100 | energy ok  50 BER-errors   0 | goertzel ok  50 BER-errors   0
+  SNR=  +3 dB | sync  50/100 | energy ok  50 BER-errors   0 | goertzel ok  50 BER-errors   0
+  SNR=  +4 dB | sync  79/100 | energy ok  79 BER-errors   0 | goertzel ok  79 BER-errors   0
+  SNR=  +5 dB | sync  72/100 | energy ok  72 BER-errors   0 | goertzel ok  72 BER-errors   0
+  SNR=  +6 dB | sync  81/100 | energy ok  81 BER-errors   0 | goertzel ok  81 BER-errors   0
+  SNR=  +7 dB | sync  84/100 | energy ok  84 BER-errors   0 | goertzel ok  84 BER-errors   0
+  SNR=  +8 dB | sync  94/100 | energy ok  94 BER-errors   0 | goertzel ok  93 BER-errors   1
+  SNR=  +9 dB | sync  93/100 | energy ok  93 BER-errors   0 | goertzel ok  93 BER-errors   0
+  SNR= +10 dB | sync  98/100 | energy ok  98 BER-errors   0 | goertzel ok  98 BER-errors   0
+  SNR= +11 dB | sync  90/100 | energy ok  90 BER-errors   0 | goertzel ok  90 BER-errors   0
+  SNR= +12 dB | sync  98/100 | energy ok  98 BER-errors   0 | goertzel ok  98 BER-errors   0
+f_r=150Hz wood 19mm  SNR for 50% exact packets: energy 2.0, goertzel 2.0 | for 90%: energy 7.6, goertzel 7.7
+
+f_r=175Hz wood 19mm: contact SNR at 1.0 N and 150 ug/rtHz = 26.7 dB
+  SNR= -12 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR= -11 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR= -10 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -9 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -8 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -7 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -6 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -5 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -4 dB | sync   1/100 | energy ok   1 BER-errors   0 | goertzel ok   1 BER-errors   0
+  SNR=  -3 dB | sync   2/100 | energy ok   2 BER-errors   0 | goertzel ok   2 BER-errors   0
+  SNR=  -2 dB | sync   8/100 | energy ok   8 BER-errors   0 | goertzel ok   8 BER-errors   0
+  SNR=  -1 dB | sync  13/100 | energy ok  10 BER-errors   3 | goertzel ok  13 BER-errors   0
+  SNR=  +0 dB | sync  31/100 | energy ok  29 BER-errors   2 | goertzel ok  31 BER-errors   0
+  SNR=  +1 dB | sync  37/100 | energy ok  36 BER-errors   1 | goertzel ok  37 BER-errors   0
+  SNR=  +2 dB | sync  56/100 | energy ok  54 BER-errors   2 | goertzel ok  56 BER-errors   0
+  SNR=  +3 dB | sync  62/100 | energy ok  62 BER-errors   0 | goertzel ok  62 BER-errors   0
+  SNR=  +4 dB | sync  71/100 | energy ok  69 BER-errors   2 | goertzel ok  71 BER-errors   0
+  SNR=  +5 dB | sync  89/100 | energy ok  89 BER-errors   0 | goertzel ok  89 BER-errors   0
+  SNR=  +6 dB | sync  88/100 | energy ok  88 BER-errors   0 | goertzel ok  88 BER-errors   0
+  SNR=  +7 dB | sync  93/100 | energy ok  93 BER-errors   0 | goertzel ok  93 BER-errors   0
+  SNR=  +8 dB | sync  94/100 | energy ok  94 BER-errors   0 | goertzel ok  94 BER-errors   0
+  SNR=  +9 dB | sync  96/100 | energy ok  96 BER-errors   0 | goertzel ok  96 BER-errors   0
+  SNR= +10 dB | sync  99/100 | energy ok  99 BER-errors   0 | goertzel ok  99 BER-errors   0
+  SNR= +11 dB | sync  95/100 | energy ok  95 BER-errors   0 | goertzel ok  95 BER-errors   0
+  SNR= +12 dB | sync  99/100 | energy ok  99 BER-errors   0 | goertzel ok  99 BER-errors   0
+f_r=175Hz wood 19mm  SNR for 50% exact packets: energy 1.8, goertzel 1.7 | for 90%: energy 6.4, goertzel 6.4
+
+f_r=235Hz wood 19mm: contact SNR at 1.0 N and 150 ug/rtHz = 29.3 dB
+  SNR= -12 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR= -11 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR= -10 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -9 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -8 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -7 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -6 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -5 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -4 dB | sync   0/100 | energy ok   0 BER-errors   0 | goertzel ok   0 BER-errors   0
+  SNR=  -3 dB | sync   2/100 | energy ok   2 BER-errors   0 | goertzel ok   2 BER-errors   0
+  SNR=  -2 dB | sync   3/100 | energy ok   3 BER-errors   0 | goertzel ok   3 BER-errors   0
+  SNR=  -1 dB | sync   7/100 | energy ok   7 BER-errors   0 | goertzel ok   7 BER-errors   0
+  SNR=  +0 dB | sync  21/100 | energy ok  20 BER-errors   2 | goertzel ok  21 BER-errors   0
+  SNR=  +1 dB | sync  32/100 | energy ok  32 BER-errors   0 | goertzel ok  32 BER-errors   0
+  SNR=  +2 dB | sync  53/100 | energy ok  53 BER-errors   0 | goertzel ok  53 BER-errors   0
+  SNR=  +3 dB | sync  73/100 | energy ok  72 BER-errors   1 | goertzel ok  73 BER-errors   0
+  SNR=  +4 dB | sync  75/100 | energy ok  75 BER-errors   0 | goertzel ok  75 BER-errors   0
+  SNR=  +5 dB | sync  73/100 | energy ok  73 BER-errors   0 | goertzel ok  73 BER-errors   0
+  SNR=  +6 dB | sync  80/100 | energy ok  80 BER-errors   0 | goertzel ok  80 BER-errors   0
+  SNR=  +7 dB | sync  83/100 | energy ok  83 BER-errors   0 | goertzel ok  83 BER-errors   0
+  SNR=  +8 dB | sync  96/100 | energy ok  96 BER-errors   0 | goertzel ok  96 BER-errors   0
+  SNR=  +9 dB | sync  97/100 | energy ok  97 BER-errors   0 | goertzel ok  97 BER-errors   0
+  SNR= +10 dB | sync  95/100 | energy ok  95 BER-errors   0 | goertzel ok  95 BER-errors   0
+  SNR= +11 dB | sync  96/100 | energy ok  96 BER-errors   0 | goertzel ok  96 BER-errors   0
+  SNR= +12 dB | sync  95/100 | energy ok  95 BER-errors   0 | goertzel ok  95 BER-errors   0
+f_r=235Hz wood 19mm  SNR for 50% exact packets: energy 1.9, goertzel 1.9 | for 90%: energy 7.5, goertzel 7.5
+
+=== Thresholds (contact SNR per sample, dB; first crossing, linear interpolation on a 1 dB grid) ===
+f_r=150Hz wood 19mm  SNR for 50% exact packets: energy 2.0, goertzel 2.0 | for 90%: energy 7.6, goertzel 7.7
+f_r=175Hz wood 19mm  SNR for 50% exact packets: energy 1.8, goertzel 1.7 | for 90%: energy 6.4, goertzel 6.4
+f_r=235Hz wood 19mm  SNR for 50% exact packets: energy 1.9, goertzel 1.9 | for 90%: energy 7.5, goertzel 7.5
+
+Pooled over all points: 7500 trials per variant; exact packets energy 2959, goertzel 2973; synced 2974;
+paired on the same recording: only goertzel decodes 15, only energy decodes 1
+payload bit errors over synced trials: energy 16, goertzel 1 (of 118960 bits)
+Undetected errors (both variants, all trials): 0
