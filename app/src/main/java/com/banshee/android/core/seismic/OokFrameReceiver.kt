@@ -39,10 +39,32 @@ import kotlin.math.sqrt
 class OokFrameReceiver(
     private val syncMinCorr: Double = SYNC_MIN_CORR,
     /** Se llama con la energia media (suma de ejes) de cada bin de 25 ms terminado; NaN si vacio. */
-    private val onBinEnergy: ((Double) -> Unit)? = null
+    private val onBinEnergy: ((Double) -> Unit)? = null,
+    /**
+     * EXPERIMENTAL, off by default. When false the receiver is the energy detector described above,
+     * unchanged. When true, the per-slot, per-axis scalar used by the axis weights and by the
+     * Manchester decision is the maximum over a Goertzel bank (5 to 95 Hz, 5 Hz steps) of
+     * |X(f)|^2 / N on the high-pass samples of the slot's decision window, instead of the mean
+     * energy of that window. Synchronisation (Pearson over 25 ms energy bins), axis-weight formula,
+     * Manchester rule, erasures and CRC-16 are the same code in both modes.
+     *
+     * The bank does not know the channel frequency (the LRA alias changes per phone model).
+     * See docs/investigacion-vibracion.md §10.3 for the measured effect in the simulator.
+     */
+    private val useGoertzel: Boolean = false
 ) {
 
     companion object {
+        // Goertzel bank (only used when useGoertzel = true). Bins 5, 10, ..., 95 Hz at fs = 200 Hz.
+        const val GOERTZEL_FS_HZ = 200.0
+        const val GOERTZEL_MIN_HZ = 5
+        const val GOERTZEL_MAX_HZ = 95
+        const val GOERTZEL_STEP_HZ = 5
+        val GOERTZEL_BANK_HZ: List<Int> = (GOERTZEL_MIN_HZ..GOERTZEL_MAX_HZ step GOERTZEL_STEP_HZ).toList()
+        private val GOERTZEL_OMEGAS = DoubleArray(GOERTZEL_BANK_HZ.size) {
+            Goertzel.omega(GOERTZEL_BANK_HZ[it].toDouble(), GOERTZEL_FS_HZ)
+        }
+
         const val BIN_MS = 25L
         private const val BIN_NS = BIN_MS * 1_000_000L
         val SLOT_BINS = (SeismicFrame.SLOT_MS / BIN_MS).toInt()
@@ -145,6 +167,12 @@ class OokFrameReceiver(
     private val bins = ArrayDeque<DoubleArray>()  // potencia media por canal; NaN si vacio
     private var baseBin = 0L                      // indice absoluto de bins.first()
 
+    // ── High-pass samples (kept only when useGoertzel = true) ──
+    // The Goertzel bank needs the samples of a decision window, not the integrated energy.
+    private class HpSample(val bin: Long, val y: DoubleArray)
+    private val hpSamples = ArrayDeque<HpSample>()
+    private val lastHp = DoubleArray(3)  // output of the last highPassEnergy call
+
     // ── Busqueda de sincronia ──
     private var nextCandidate = 0L
     private var pendingStart = -1L
@@ -160,6 +188,7 @@ class OokFrameReceiver(
         currentBin = -1L
         curSum.fill(0.0); curCount = 0
         bins.clear(); baseBin = 0L
+        hpSamples.clear()
         nextCandidate = 0L
         pendingStart = -1L; pendingCorr = 0.0; sinceBest = 0
         confirmedStart = -1L; confirmedCorr = 0.0
@@ -198,6 +227,7 @@ class OokFrameReceiver(
         if (energy != null) {
             for (c in 0 until CHANNELS) curSum[c] += energy[c]
             curCount++
+            if (useGoertzel) hpSamples.addLast(HpSample(binIdx, lastHp.copyOf()))
         }
         return results ?: emptyList()
     }
@@ -216,6 +246,7 @@ class OokFrameReceiver(
         for (i in 0..2) {
             val y = alpha * (prevOut[i] + x[i] - prevIn[i])
             prevIn[i] = x[i]; prevOut[i] = y
+            lastHp[i] = y
             e[i] = y * y
             e[SUM] += y * y
         }
@@ -262,6 +293,7 @@ class OokFrameReceiver(
         while (bins.isNotEmpty() && baseBin < keepFrom) {
             bins.removeFirst(); baseBin++
         }
+        while (hpSamples.isNotEmpty() && hpSamples.first().bin < baseBin) hpSamples.removeFirst()
     }
 
     /** Mejor Pearson (entre ejes y suma) de la envolvente del preambulo en [s]. */
@@ -302,8 +334,54 @@ class OokFrameReceiver(
         return if (n > 0) sum / n else Double.NaN
     }
 
+    /**
+     * Goertzel-bank measure of every slot of the frame that starts at bin [start], per channel
+     * (x, y, z, and the sum of the three). Same decision window as [slotEnergy]: the samples whose
+     * 25 ms bin lies in [GUARD_BINS, ON_BINS) of the slot. For each axis the measure is
+     * max over the bank of |X(f)|^2 / N, with N the number of samples in the window (the division
+     * puts it on the same per-sample scale as the mean energy; for white noise E[|X|^2] = N * sigma^2).
+     * NaN when the window has no samples, which becomes an erased bit exactly as in the energy path.
+     * The frequency is NOT known: every bin competes, which is the realistic case (§10.3).
+     */
+    private fun goertzelSlotMeasures(start: Long): Array<DoubleArray> {
+        val slots = SeismicFrame.TOTAL_SLOTS
+        val windows = Array(slots) { Array(3) { ArrayList<Double>() } }
+        val frameBins = slots * SLOT_BINS
+        for (smp in hpSamples) {
+            val rel = smp.bin - start
+            if (rel < 0 || rel >= frameBins) continue
+            val slot = (rel / SLOT_BINS).toInt()
+            val offset = (rel % SLOT_BINS).toInt()
+            if (offset < GUARD_BINS || offset >= ON_BINS) continue
+            for (c in 0..2) windows[slot][c].add(smp.y[c])
+        }
+        return Array(slots) { slot ->
+            val out = DoubleArray(CHANNELS)
+            for (c in 0..2) {
+                val w = windows[slot][c]
+                out[c] = if (w.isEmpty()) Double.NaN else bankMax(w.toDoubleArray())
+            }
+            out[SUM] = if (out[0].isNaN()) Double.NaN else out[0] + out[1] + out[2]
+            out
+        }
+    }
+
+    private fun bankMax(x: DoubleArray): Double {
+        var best = 0.0
+        for (w0 in GOERTZEL_OMEGAS) {
+            val mag = Goertzel.classicMagnitude(x, w0)
+            val p = mag * mag / x.size
+            if (p > best) best = p
+        }
+        return best
+    }
+
     private fun decode(s: Long, corr: Double): FrameDecode {
         val code = SeismicFrame.PREAMBLE
+
+        // Per-slot scalar: mean energy of the decision window (default) or Goertzel-bank maximum.
+        val bank = if (useGoertzel) goertzelSlotMeasures(s) else null
+        fun slotValue(slot: Int, c: Int): Double = bank?.get(slot)?.get(c) ?: slotEnergy(s, slot, c)
 
         // Niveles encendido/apagado por eje, medidos en el preambulo
         val mOn = DoubleArray(3)
@@ -312,7 +390,7 @@ class OokFrameReceiver(
         for (k in code.indices) {
             if (code[k] == 1) onN++ else offN++
             for (c in 0..2) {
-                val e = slotEnergy(s, k, c)
+                val e = slotValue(k, c)
                 if (code[k] == 1) mOn[c] += e else mOff[c] += e
             }
         }
@@ -324,9 +402,9 @@ class OokFrameReceiver(
         val wSum = w.sum()
 
         fun combined(slot: Int): Double {
-            if (wSum <= 0) return slotEnergy(s, slot, SUM)
+            if (wSum <= 0) return slotValue(slot, SUM)
             var v = 0.0
-            for (c in 0..2) v += w[c] * slotEnergy(s, slot, c)
+            for (c in 0..2) v += w[c] * slotValue(slot, c)
             return v
         }
 

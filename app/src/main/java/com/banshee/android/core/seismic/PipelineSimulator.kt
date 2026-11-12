@@ -32,7 +32,9 @@ class PipelineSimulator {
         perpendicularForceFraction: Double = 1.0,
         noiseDensityUgPerRtHz: Double = SeismicChannelSimulator.DEFAULT_NOISE_DENSITY_UG,
         lraResonanceHz: Double = SeismicChannelSimulator.DEFAULT_LRA_RESONANCE_HZ,
-        seed: Long = 42L
+        seed: Long = 42L,
+        /** Experimental Goertzel-bank front-end of [OokFrameReceiver]; false = default energy detector. */
+        useGoertzel: Boolean = false
     ): PipelineReport {
         val data = triage.toBytes()
         val symbols = SeismicFrame.symbols(data)
@@ -51,7 +53,7 @@ class PipelineSimulator {
         )
         val rec = channel.propagate(symbols)
 
-        val receiver = OokFrameReceiver()
+        val receiver = OokFrameReceiver(useGoertzel = useGoertzel)
         val frames = mutableListOf<FrameDecode>()
         for (i in rec.timestampsNs.indices) {
             frames += receiver.push(rec.timestampsNs[i], rec.ax[i], rec.ay[i], rec.az[i])

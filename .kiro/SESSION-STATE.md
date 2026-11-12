@@ -471,6 +471,21 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
 
 ---
 
+## 17. UPDATE 12 NOV 2026 - Goertzel bank vs energy detector, measured in the simulator (task 3 of 5)
+
+- Branch `study/goertzel-bank-vs-energy`, one PR, not merged. Cut from `origin/main` (`a080acf`); PR #25 (hook) was still open.
+- `OokFrameReceiver(useGoertzel = false)` is the default and unchanged (`PipelineSweepTest` output byte-identical to the
+  pre-change one). `useGoertzel = true` replaces the per-slot energy by a 19-bin Goertzel-bank maximum (5 to 95 Hz);
+  synchronisation stays on energy. Nothing in the app sets the flag.
+- Result, simulator only: no measurable threshold gain (<= 0.1 dB at 50 % and 90 % exact packets; ideal bound was 0.8 dB).
+  Synchronisation sets the threshold. After sync the energy receiver loses 15 of 2974 frames (0.5 %), the bank 1. 0 undetected errors in both variants. Details: `docs/investigacion-vibracion.md` §10.3,
+  `docs/evidencia/2026-11-12-goertzel-vs-energy-*.txt`.
+- Full unit suite: 74 tests, 0 failures. The energy detector remains the default.
+- Next: task 4 (apply §10.4 wording to materials), task 5 (audit "stochastic resonance"). Open question for the owner: whether a
+  Goertzel-based or matched-filter synchroniser is worth a separate study, since sync is the measured bottleneck.
+
+---
+
 ## 18. UPDATE 12 NOV 2026 - honesty audit of the materials (task 4 of 5)
 
 - Branch `docs/honesty-audit-materials`, one PR, not merged. Cut from `origin/main` (`ec2f065`; PRs #24 and #25 merged, #26 open).
@@ -482,3 +497,15 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
   others fail"; stale blocker 2 in `docs/entrega/checklist.md`. Details in `.kiro/KIRO_JOURNAL.md`.
 - Not in the repo, not audited: Devpost description, blog, Social Blitz post, video.
 - Next: task 5 (audit that nothing claims BANSHEE "uses stochastic resonance").
+
+---
+
+## 19. UPDATE 12 NOV 2026 - stochastic-resonance audit (task 5 of 5)
+
+- Branch `docs/stochastic-resonance-audit`, stacked on `study/goertzel-bank-vs-energy` (PR #26 still open), one PR, not merged. Retarget to `main`
+  after #26 merges.
+- No file claims BANSHEE uses stochastic resonance; it is only "evaluated, not applicable" (`KIRO.md`, `docs/investigacion-vibracion.md` §10). No
+  file says Goertzel or Goertzel-Reinsch fixes the lost signal.
+- `KIRO.md`: "None of them is in the receiver yet." replaced by an exact sentence (bank behind an off-by-default flag, energy detector active,
+  no measurable threshold gain).
+- All five planned tasks have a PR: #24, #25 and #27 merged, #26 and this one open.

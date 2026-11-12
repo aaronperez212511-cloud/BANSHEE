@@ -40,7 +40,7 @@ After the Research Lab campaign, the author kept researching and brought equatio
 - Stochastic resonance needs a bistable element. The receiver has none, and the sensor's smallest step was not known at the time.
 - "200 Hz sampling needs 400 Hz" does not apply: the receiver undersamples on purpose.
 
-None of them is in the receiver yet. The project rule is no change without evidence from the simulator.
+Stochastic resonance and the Reinsch recurrence are not in the receiver. A Goertzel bank now exists in the receiver behind a flag, off by default; nothing in the app turns it on, and the active path stays the energy detector. In the simulator the bank gave no measurable gain at the 50 % and 90 % exact-packet thresholds (at most 0.1 dB, section 10.3). The project rule is no change without evidence from the simulator.
 
 ### Property-based testing (PBT)
 
