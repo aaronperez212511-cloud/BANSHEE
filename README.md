@@ -14,6 +14,19 @@ BANSHEE turns commercial Android smartphones into **interactive seismic transcei
 
 Version 0.3.0 · Android (Kotlin, Jetpack Compose) · cloud backend in a second repository: [BANSHEE-OPS](https://github.com/aaronperez212511-cloud/BANSHEE-OPS).
 
+## For judges: how to try it
+
+1. **Fastest path (recommended): the prebuilt debug APK.** It is attached to a release on this repository's [Releases page](https://github.com/aaronperez212511-cloud/BANSHEE/releases). Download it and install it on an Android phone.
+2. **Requirements.** Android 8.0 (API 26) or newer. Allow "install from unknown sources" for the app you use to open the file.
+3. **No account or credentials.** The app signs in anonymously.
+4. **With one phone you can try:**
+   - The DSP simulator screen ("DSP simulation mode" on the home screen). It runs fully offline and needs no backend.
+   - The victim triage flow (beacon mode). The phone asks by voice and you answer by knocking on it: one knock is yes, two knocks are no.
+5. **The full link through a structure needs two phones:** one as the beacon (victim), one as the rescuer, both in contact with the same hard surface. So far only a single-phone self-test has decoded frames. The two-phone link and any range through a surface are not measured yet; see [Status: what is verified and what is not](#status-what-is-verified-and-what-is-not).
+6. **Do not trigger the demo earthquake except with your own test devices.** The demo alert is delivered to every active device in the affected zone.
+7. **Backend.** The cloud backend ([BANSHEE-OPS](https://github.com/aaronperez212511-cloud/BANSHEE-OPS)) is planned to stay deployed until 29 Jan 2027, the date until which the contest rules require the project to stay available.
+8. **Building from source** needs your own Firebase configuration (`app/google-services.json`, which is not in the repository); see [Build and run](#build-and-run). Prefer the prebuilt APK.
+
 ## The Resurrection
 
 | Resurrected technology | Origin | Use in BANSHEE |
