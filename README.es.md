@@ -14,6 +14,19 @@ BANSHEE transforma smartphones Android comerciales en **transcetores sísmicos i
 
 Versión 0.3.0 · Android (Kotlin, Jetpack Compose) · backend en la nube en un segundo repositorio: [BANSHEE-OPS](https://github.com/aaronperez212511-cloud/BANSHEE-OPS).
 
+## Para los jueces: cómo probarla
+
+1. **Camino más rápido (recomendado): el APK de depuración ya compilado.** Está adjunto a un release en la [página de Releases](https://github.com/aaronperez212511-cloud/BANSHEE/releases) de este repositorio. Descárgalo e instálalo en un teléfono Android.
+2. **Requisitos.** Android 8.0 (API 26) o más nuevo. Permite "instalar desde orígenes desconocidos" a la app con la que abras el archivo.
+3. **Sin cuenta ni credenciales.** La app entra de forma anónima.
+4. **Con un solo teléfono puedes probar:**
+   - La pantalla del simulador DSP ("Modo simulación DSP" en la pantalla de inicio). Funciona sin conexión y no necesita backend.
+   - El flujo de triaje de la víctima (modo baliza). El teléfono pregunta por voz y respondes golpeándolo: un golpe es sí, dos golpes son no.
+5. **El enlace completo a través de una estructura necesita dos teléfonos:** uno como baliza (víctima) y otro como rescatista, ambos en contacto con la misma superficie dura. Hasta ahora solo una autoprueba con un teléfono ha decodificado tramas. El enlace con dos teléfonos y cualquier alcance a través de una superficie aún no están medidos; ver [Estado: qué está verificado y qué no](#estado-qué-está-verificado-y-qué-no).
+6. **No dispares el sismo de demostración salvo con tus propios teléfonos de prueba.** La alerta demo llega a todos los dispositivos activos de la zona afectada.
+7. **Backend.** El backend en la nube ([BANSHEE-OPS](https://github.com/aaronperez212511-cloud/BANSHEE-OPS)) está previsto que siga desplegado hasta el 29 ene 2027, la fecha hasta la que las reglas del concurso exigen que el proyecto siga disponible.
+8. **Compilar desde el código** necesita tu propia configuración de Firebase (`app/google-services.json`, que no está en el repositorio); ver [Compilar y ejecutar](#compilar-y-ejecutar). Prefiere el APK ya compilado.
+
 ## La Resurrección
 
 | Tecnología resucitada | Origen | Uso en BANSHEE |

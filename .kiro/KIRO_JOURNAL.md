@@ -206,3 +206,25 @@ Same or similar claims found elsewhere, reported and NOT changed
 - `docs/diseno/inicio-opciones.html` (three mock-ups) shows "Protege tu dispositivo".
 - Code comments that say "protección" (`BansheeIcons.kt`, `OnboardingScreen.kt`, `OnboardingViewModel.kt`, `PrivacyConsentScreen.kt`), and historical files under `.agents/tasks/`.
 - `.kiro/steering/project.md` line 93 calls anonymous sign-in "protección inmediata" (it is the architecture note, not user-facing).
+
+---
+
+## 2026-11-12 - Extra task: "For judges" section in both READMEs
+
+Branch: `docs/readme-for-judges` (from `origin/main` at `c9ee118`, after PR #29).
+
+Changed: `README.md` ("For judges: how to try it") and `README.es.md` ("Para los jueces: cómo probarla"), inserted right after "What is BANSHEE?" and before
+"The Resurrection" (line 17 in both). 13 lines added to each, nothing else touched. Same 8 points in both files, so the section lists match.
+
+Checked in the repo, not assumed
+- minSdk 26 = Android 8.0: `app/build.gradle.kts`. Anonymous sign-in, no credentials: `DeviceRegistrationRepository` (`signInAnonymously`) and `docs/entrega/checklist.md` row 12.
+- "DSP simulation mode" / "Modo simulación DSP" is the home-screen button text (`onboarding_simulation`); the README already says the simulator works without the backend.
+- Single-phone self-test only has decoded frames: README status table (10 of 11 frames, NOTE 60).
+- Demo alert reaches every active device in the zone: `docs/entrega/video-script.md` and BANSHEE-OPS issue #7.
+- `gh api repos/.../releases` returns 0 releases.
+
+Wording choices that differ from the request
+- Point 7 says the backend is "planned to stay deployed until 29 Jan 2027, the date until which the contest rules require the project to stay available", not "stays deployed and
+  testable". `docs/entrega/checklist.md` says the billing plan and budget alerts were not verified.
+- Point 5 adds that only a single-phone self-test has decoded frames and that the two-phone link and any range through a surface are not measured, pointing to the status table.
+- Point 1 says the APK "is attached to a release". That is not true yet: **no Release exists**. It must be published (checklist row 5) before the repositories go public on 3 Dec.

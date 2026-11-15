@@ -520,3 +520,12 @@ INTEGRACION (10 nov, tarde; cada dato sale de gh, git o gcloud)
 - Still open: `triage_announce_black` says "Transmitting location" but the beacon sends priority only; "Protect your device" and `consent_body` still say
   protection; spec line in `.kiro/specs/banshee-core.md`; mock-ups in `docs/diseno/`. Listed in `.kiro/KIRO_JOURNAL.md`.
 - Build: `testDebugUnitTest` 74 tests, 0 failures; `assembleDebug` BUILD SUCCESSFUL.
+
+---
+
+## 21. UPDATE 12 NOV 2026 - "For judges" section in the READMEs (extra task)
+
+- Branch `docs/readme-for-judges`, one PR, not merged. Cut from `origin/main` (`c9ee118`; PRs #24 to #29 all merged).
+- `README.md` and `README.es.md` have a new section after "What is BANSHEE?" (8 points, same in both). It links to the Releases page; **no Release exists
+  yet**, so publish the debug APK there before making the repos public (checklist row 5).
+- Backend availability is worded as planned, not guaranteed (billing and budget alerts unverified).
